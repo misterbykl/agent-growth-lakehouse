@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.private/
+.claude/settings.local.json
+cdk.out/
+data/
