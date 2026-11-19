@@ -1,0 +1,26 @@
+from aws_cdk import (
+    Duration,
+    Stack,
+    aws_s3 as s3, RemovalPolicy,
+)
+from constructs import Construct
+
+# S3 key prefix of the raw layer. Lifecycle rules apply to this prefix only,
+# so processed (Iceberg) data in the same bucket is never expired.
+RAW_PREFIX = "raw/"
+RAW_RETENTION_DAYS = 7  # ADR-0001
+
+
+class LakehouseStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+
+        self.lake_bucket = s3.Bucket(self, id="LakeBucket",
+                                     lifecycle_rules=[s3.LifecycleRule(prefix=RAW_PREFIX,
+                                                                       expiration=Duration.days(RAW_RETENTION_DAYS))],
+                                     block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+                                     enforce_ssl=True,
+                                     encryption=s3.BucketEncryption.S3_MANAGED,
+                                     removal_policy=RemovalPolicy.DESTROY,
+                                     auto_delete_objects=True,
+                                     )

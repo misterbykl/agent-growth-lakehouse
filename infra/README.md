@@ -1,0 +1,43 @@
+# Infrastructure (AWS CDK, Python)
+
+The whole lakehouse is defined here. Python and dependencies are managed with [uv](https://docs.astral.sh/uv/); the Python version is pinned in `.python-version` and exact dependency versions in `uv.lock`.
+
+## Commands
+
+Run from this directory:
+
+```bash
+uv sync                 # create .venv and install locked dependencies
+uv run pytest           # unit tests against the synthesized template
+cdk synth               # emit the CloudFormation template
+cdk diff                # compare with the deployed stack
+cdk deploy              # deploy to the account and region of the current AWS credentials
+cdk destroy             # remove the stack
+```
+
+`cdk.json` runs the app with `uv run app.py`, so the CDK CLI always uses the project's pinned environment.
+
+Every resource is tagged `project=agent-growth-lakehouse`; the project's cost budget filters on this tag.
+
+## Full cleanup
+
+`cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19:
+
+| Left behind | Why | Cost |
+| --- | --- | --- |
+| Log group `/aws/lambda/AgentGrowthLakehouse-CustomS3AutoDeleteObjectsCust-*` | The Lambda that empties the bucket creates its log group when it runs, during `cdk destroy` itself, so CloudFormation never knows about it. | Near zero (a few bytes) |
+| Stack `CDKToolkit` | Created by `cdk bootstrap`, which is separate from this app. | Near zero |
+
+After `cdk destroy`, delete the log group:
+
+```bash
+aws logs describe-log-groups --log-group-name-prefix /aws/lambda/AgentGrowthLakehouse- --query "logGroups[].logGroupName" --output text | tr "\t" "\n" | while IFS= read -r g; do [ -n "$g" ] && aws logs delete-log-group --log-group-name "$g" && echo "deleted $g"; done
+```
+
+Then check that no tagged resources remain (log groups created at runtime are not tagged, which is why the step above is separate):
+
+```bash
+aws resourcegroupstaggingapi get-resources --tag-filters Key=project,Values=agent-growth-lakehouse --query "ResourceTagMappingList[].ResourceARN"
+```
+
+**The bootstrap stack.** Only remove `CDKToolkit` if no other CDK app uses this account and region; it is shared by all of them. Its asset bucket is versioned and retained when the stack is deleted, so it has to be emptied (all versions) and deleted separately. This step has not been tested in this project yet.
