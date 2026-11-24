@@ -8,7 +8,7 @@ The repositories the project tracks. It becomes the repository dimension.
 
 | Column | Meaning |
 | --- | --- |
-| `repo_id` | GitHub's numeric repository ID. **The join key.** GH Archive events are matched on `repo.id`, never on the name, because names change (see ADR-0004). |
+| `repo_id` | GitHub's numeric repository ID. **The join key.** GH Archive events are matched on `repo.id`, never on the name, because names change (see [ADR-0003](../docs/adr/0003-repository-identity.md)). |
 | `full_name` | `owner/name` as of 2026-11-24. For display only. |
 | `category` | Analysis dimension, by product type: `general_agent`, `coding_agent` or `framework`. |
 | `vendor_owned` | Second analysis dimension. `true` if the project is maintained by a company that sells access to the language models the tool is built to use: a model provider (OpenAI, Anthropic, Google) or a cloud platform that resells models (AWS, Hugging Face, Vercel). Judged by who maintains the project, not by the GitHub owner name. |

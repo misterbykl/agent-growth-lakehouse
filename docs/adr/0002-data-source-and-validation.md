@@ -85,7 +85,7 @@ Any PR author names ending with `[bot]` in any repository are excluded from cont
 
 ### Follow-ups
 
-- Dependencies: ADR-0002 creates ADR-0003 in terms of identity fields of repository and its consistency. The selected fields must be present throughout the entire 12-month window.
+- Dependencies: This ADR creates [ADR-0003](0003-repository-identity.md) in terms of identity fields of repository and its consistency. The selected fields must be present throughout the entire 12-month window.
 - Lifecycle: Coverage rate should be stored in a separate table such as `source_coverage` table and should not be deleted after 7 days of expiration period. To do so, data retrieved from API calls must be stored outside `raw/` folder such as `reference/github-api/` in order to exclude from lifecycle policy which applies to `raw/` folder only
 - Interruption: There should be more than 6 seconds of delay before next request and if any request hits limitation (10 req/min) error (403/429) response details must be examined, which are the headers such as `Retry-After` or `X-RateLimit-Reset`. In order to ensure the reprocess method safe, each response for every 'repository,month' tuple could be written to a separate file and records that matches the existing one on the file could be ignored in the case of reprocess.
 - Observability: row count per hour and variety of data. If rows or distribution in data type are not large enough, method does not produce quality result. Data quality rule could be applied to `PushEvent` type whether it is zero or non-zero. (Records dated after 14 October 2026 are known in advance that are null or zero)
