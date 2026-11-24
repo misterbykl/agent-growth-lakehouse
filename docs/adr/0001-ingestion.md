@@ -25,7 +25,7 @@ These two days turned out to be unrepresentative. A second measurement on 2026-1
 
 The average of the twelve sampled days is about 690 MiB per day, so 12 months is about **245 GiB compressed**. The sharp drop after 2026-10-14 is a loss of events at the source, not smaller files; see [ADR-0002](0002-data-source-and-validation.md).
 
-The selected repositories are a tiny fraction of all events. The repository list is not final yet, and repositories may be renamed or moved during the year, so matching must use `repo.id`, not the name (see the future ADR-0002).
+The selected repositories are a tiny fraction of all events. The repository list is not final yet, and repositories may be renamed or moved during the year, so matching must use `repo.id`, not the name (see [ADR-0003](0003-repository-identity.md)).
 
 Constraints:
 
