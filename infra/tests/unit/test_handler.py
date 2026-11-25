@@ -28,9 +28,9 @@ class FakeS3:
 
 
 def fake_opener(body=b"events", calls=None):
-    def opener(url, timeout):
+    def opener(request, timeout):
         if calls is not None:
-            calls.append(url)
+            calls.append(request)
         return io.BytesIO(body)
 
     return opener
@@ -45,7 +45,9 @@ def test_missing_hour_is_copied():
     s3, calls = FakeS3(), []
     result = handler.copy_hour("2025-12-02-15", s3=s3, bucket="b", prefix="raw/", opener=fake_opener(calls=calls))
     assert result == "copied"
-    assert calls == ["https://data.gharchive.org/2025-12-02-15.json.gz"]
+    assert [request.full_url for request in calls] == ["https://data.gharchive.org/2025-12-02-15.json.gz"]
+    # Without its own User-Agent the request is refused with 403 by GH Archive's CDN.
+    assert calls[0].get_header("User-agent") == handler.USER_AGENT
     assert s3.objects["raw/2025-12-02-15.json.gz"] == b"events"
 
 

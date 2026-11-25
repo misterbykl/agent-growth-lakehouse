@@ -19,6 +19,8 @@ SOURCE_URL = "https://data.gharchive.org/{hour}.json.gz"
 # Seconds to wait for the connection and for each read; a stalled download fails instead of
 # using up the whole function timeout.
 READ_TIMEOUT = 60
+# GH Archive's CDN answers 403 to Python's default User-Agent (measured 2026-11-25).
+USER_AGENT = "agent-growth-lakehouse-backfill"
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -50,7 +52,8 @@ def copy_hour(hour: str, *, s3, bucket: str, prefix: str, opener=urllib.request.
     key = object_key(hour, prefix)
     if key_exists(s3, bucket, key):
         return "skipped"
-    with opener(SOURCE_URL.format(hour=hour), timeout=READ_TIMEOUT) as response:
+    request = urllib.request.Request(SOURCE_URL.format(hour=hour), headers={"User-Agent": USER_AGENT})
+    with opener(request, timeout=READ_TIMEOUT) as response:
         # Multipart upload straight from the HTTP stream. If the stream breaks, boto3 aborts
         # the upload, so no partial object is left under the key.
         s3.upload_fileobj(response, bucket, key)
