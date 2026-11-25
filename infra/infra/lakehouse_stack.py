@@ -5,6 +5,8 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from infra.downloader import Downloader
+
 # S3 key prefix of the raw layer. Lifecycle rules apply to this prefix only,
 # so processed (Iceberg) data in the same bucket is never expired.
 RAW_PREFIX = "raw/"
@@ -24,3 +26,5 @@ class LakehouseStack(Stack):
                                      removal_policy=RemovalPolicy.DESTROY,
                                      auto_delete_objects=True,
                                      )
+
+        self.downloader = Downloader(self, "Downloader", bucket=self.lake_bucket, raw_prefix=RAW_PREFIX)
