@@ -6,6 +6,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from infra.downloader import Downloader
+from infra.query import QueryEngine
 
 # S3 key prefix of the raw layer. Lifecycle rules apply to this prefix only,
 # so processed (Iceberg) data in the same bucket is never expired.
@@ -28,3 +29,4 @@ class LakehouseStack(Stack):
                                      )
 
         self.downloader = Downloader(self, "Downloader", bucket=self.lake_bucket, raw_prefix=RAW_PREFIX)
+        self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
