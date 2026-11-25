@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from aws_cdk import (
+    CfnOutput,
     Duration,
     RemovalPolicy,
     aws_lambda as lambda_,
@@ -15,6 +16,8 @@ from constructs import Construct
 
 HANDLER = "handler.handler"
 CODE_DIR = Path(__file__).resolve().parent.parent / "functions" / "downloader"
+SEEDER_HANDLER = "seeder.handler"
+SEEDER_DIR = Path(__file__).resolve().parent.parent / "functions" / "seeder"
 
 # Timing and retry settings (ADR-0004).
 FUNCTION_TIMEOUT = Duration.minutes(15)  # Lambda maximum; leaves room for the largest file (43.6 MB) on a slow connection.
@@ -80,3 +83,29 @@ class Downloader(Construct):
         # Write only under the raw prefix; read and list it to skip keys that already exist.
         bucket.grant_put(self.function, f"{raw_prefix}*")
         bucket.grant_read(self.function, f"{raw_prefix}*")
+
+        # The seeder fills the queue. It has no event source: it runs only when invoked by hand,
+        # so deploying the stack never starts the backfill (issue #6).
+        seeder_log_group = logs.LogGroup(
+            self,
+            "SeederLogs",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY,
+        )
+        self.seeder = lambda_.Function(
+            self,
+            "Seeder",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            architecture=lambda_.Architecture.ARM_64,
+            handler=SEEDER_HANDLER,
+            code=lambda_.Code.from_asset(str(SEEDER_DIR)),
+            # 8,760 hours are 876 batch calls; a few seconds in practice.
+            timeout=Duration.minutes(5),
+            memory_size=256,
+            log_group=seeder_log_group,
+            environment={"QUEUE_URL": self.queue.queue_url},
+        )
+        self.queue.grant_send_messages(self.seeder)
+
+        # The name to pass to `aws lambda invoke` when starting a backfill.
+        CfnOutput(self, "SeederFunctionName", value=self.seeder.function_name)
