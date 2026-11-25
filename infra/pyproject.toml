@@ -9,5 +9,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "boto3>=1.44.11",
     "pytest==8.4.2",
 ]

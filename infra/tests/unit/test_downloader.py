@@ -5,7 +5,7 @@ import json
 import aws_cdk as cdk
 from aws_cdk.assertions import Match, Template
 
-from infra.downloader import HANDLER, MAX_CONCURRENCY, MAX_RECEIVE_COUNT
+from infra.downloader import HANDLER, MAX_CONCURRENCY, MAX_RECEIVE_COUNT, SEEDER_HANDLER
 from infra.lakehouse_stack import LakehouseStack
 
 
@@ -16,11 +16,15 @@ def _template() -> Template:
     return Template.from_stack(stack)
 
 
-def _downloader_function(template: Template) -> dict:
+def _function_by_handler(template: Template, handler: str) -> tuple[str, dict]:
     # The bucket's auto-delete provider is also a Lambda function; select ours by handler.
-    functions = template.find_resources("AWS::Lambda::Function", {"Properties": {"Handler": HANDLER}})
+    functions = template.find_resources("AWS::Lambda::Function", {"Properties": {"Handler": handler}})
     assert len(functions) == 1
-    return next(iter(functions.values()))
+    return next(iter(functions.items()))
+
+
+def _downloader_function(template: Template) -> dict:
+    return _function_by_handler(template, HANDLER)[1]
 
 
 def _work_queue(template: Template) -> dict:
@@ -109,3 +113,39 @@ def test_downloader_resources_carry_budget_tag():
     # Only our function: the bucket's auto-delete provider is created untagged by CDK.
     tags = _downloader_function(template)["Properties"]["Tags"]
     assert {"Key": "project", "Value": "agent-growth-lakehouse"} in tags
+
+
+def test_seeder_has_no_trigger():
+    # Deploying must not start the backfill: the only event source mapping feeds the downloader.
+    template = _template()
+    downloader_id, _ = _function_by_handler(template, HANDLER)
+    mappings = template.find_resources("AWS::Lambda::EventSourceMapping")
+    assert len(mappings) == 1
+    assert next(iter(mappings.values()))["Properties"]["FunctionName"] == {"Ref": downloader_id}
+
+
+def test_seeder_can_only_send_to_the_work_queue():
+    template = _template()
+    _, seeder = _function_by_handler(template, SEEDER_HANDLER)
+    role_ref = seeder["Properties"]["Role"]["Fn::GetAtt"][0]
+    policies = [
+        policy
+        for policy in template.find_resources("AWS::IAM::Policy").values()
+        if {"Ref": role_ref} in policy["Properties"]["Roles"]
+    ]
+    actions = {
+        action
+        for policy in policies
+        for statement in policy["Properties"]["PolicyDocument"]["Statement"]
+        for action in (statement["Action"] if isinstance(statement["Action"], list) else [statement["Action"]])
+    }
+    assert "sqs:SendMessage" in actions
+    assert not any(action.startswith("s3:") for action in actions)
+
+
+def test_seeder_runs_outside_any_vpc_and_its_logs_are_removed():
+    template = _template()
+    _, seeder = _function_by_handler(template, SEEDER_HANDLER)
+    assert "VpcConfig" not in seeder["Properties"]
+    log_group_ref = seeder["Properties"]["LoggingConfig"]["LogGroup"]["Ref"]
+    assert template.find_resources("AWS::Logs::LogGroup")[log_group_ref]["DeletionPolicy"] == "Delete"

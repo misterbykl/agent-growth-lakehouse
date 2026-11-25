@@ -19,6 +19,10 @@ cdk destroy             # remove the stack
 
 Every resource is tagged `project=agent-growth-lakehouse`; the project's cost budget filters on this tag.
 
+## Raw layer contract
+
+The downloader writes each GH Archive hour unchanged to `raw/YYYY-MM-DD-H.json.gz` in the lake bucket, for example `raw/2025-12-02-0.json.gz`. The hour has no leading zero, as in GH Archive's own file names. The Glue job reads this layout; changing it means changing the job ([ADR-0004](../docs/adr/0004-downloader.md)). Objects under `raw/` expire after 7 days ([ADR-0001](../docs/adr/0001-ingestion.md)).
+
 ## Full cleanup
 
 `cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19:
