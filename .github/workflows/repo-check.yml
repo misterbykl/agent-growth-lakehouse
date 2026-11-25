@@ -1,0 +1,40 @@
+# Repository ID check (issue #7, ADR-0003): every repository in reference/repos.csv must still
+# resolve by its ID and meet the selection criteria.
+name: Repository check
+
+on:
+  push:
+    branches: [main]
+    paths: ["reference/repos.csv", "scripts/**", ".github/workflows/repo-check.yml"]
+  pull_request:
+    paths: ["reference/repos.csv", "scripts/**", ".github/workflows/repo-check.yml"]
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC: a rename or deletion shows up within a week.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The script uses the standard library only; pytest is the single test dependency.
+      - run: pip install pytest==8.4.2
+      - run: pytest scripts
+      - name: Check repositories
+        run: python3 scripts/check_repos.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The result is kept as an artifact; committing it stays a manual step before a backfill.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repo-check
+          path: reference/repo-check.csv
+          if-no-files-found: ignore
