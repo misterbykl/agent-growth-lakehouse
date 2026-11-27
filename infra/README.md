@@ -36,6 +36,8 @@ The Glue database `agent_growth_lakehouse` holds the Iceberg table `events`, sto
 | Log group `/aws/lambda/AgentGrowthLakehouse-CustomS3AutoDeleteObjectsCust-*` | The Lambda that empties the bucket creates its log group when it runs, during `cdk destroy` itself, so CloudFormation never knows about it. | Near zero (a few bytes) |
 | Stack `CDKToolkit` | Created by `cdk bootstrap`, which is separate from this app. | Near zero |
 
+Not left behind: the HMAC key in Secrets Manager. Secrets Manager normally keeps a deleted secret for a recovery window of 7 to 30 days, but CloudFormation deletes it without one. Measured on 2026-11-27 by removing the secret from the stack: `list-secrets --include-planned-deletion` no longer listed it right after the deploy. A new deploy creates a new key, so `actor_key` values change and the table has to be loaded again ([ADR-0005](../docs/adr/0005-iceberg-table-design.md)).
+
 After `cdk destroy`, delete the log group:
 
 ```bash

@@ -7,6 +7,7 @@ from constructs import Construct
 
 from infra.catalog import Catalog
 from infra.downloader import Downloader
+from infra.pseudonymisation import Pseudonymisation
 from infra.query import QueryEngine
 
 # S3 key prefix of the raw layer. Lifecycle rules apply to this prefix only,
@@ -32,3 +33,4 @@ class LakehouseStack(Stack):
         self.downloader = Downloader(self, "Downloader", bucket=self.lake_bucket, raw_prefix=RAW_PREFIX)
         self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
         self.catalog = Catalog(self, "Catalog", bucket=self.lake_bucket)
+        self.pseudonymisation = Pseudonymisation(self, "Pseudonymisation")
