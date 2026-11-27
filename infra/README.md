@@ -23,6 +23,10 @@ Every resource is tagged `project=agent-growth-lakehouse`; the project's cost bu
 
 The downloader writes each GH Archive hour unchanged to `raw/YYYY-MM-DD-H.json.gz` in the lake bucket, for example `raw/2025-12-02-0.json.gz`. The hour has no leading zero, as in GH Archive's own file names. The Glue job reads this layout; changing it means changing the job ([ADR-0004](../docs/adr/0004-downloader.md)). Objects under `raw/` expire after 7 days ([ADR-0001](../docs/adr/0001-ingestion.md)).
 
+## Processed layer
+
+The Glue database `agent_growth_lakehouse` holds the Iceberg table `events`, stored under `warehouse/events/` in the lake bucket, outside the `raw/` lifecycle rule. CloudFormation creates the table with its schema and partition spec (`month(created_at)`, `bucket(4, repo_id)`), defined in `infra/catalog.py` ([ADR-0005](../docs/adr/0005-iceberg-table-design.md)). `SHOW CREATE TABLE` in Athena prints `created_at` as `timestamp` and leaves out which columns are required; the Iceberg metadata file under `warehouse/events/metadata/` holds the actual types (`created_at` is `timestamptz`).
+
 ## Full cleanup
 
 `cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19:

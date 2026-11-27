@@ -5,6 +5,7 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from infra.catalog import Catalog
 from infra.downloader import Downloader
 from infra.query import QueryEngine
 
@@ -30,3 +31,4 @@ class LakehouseStack(Stack):
 
         self.downloader = Downloader(self, "Downloader", bucket=self.lake_bucket, raw_prefix=RAW_PREFIX)
         self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
+        self.catalog = Catalog(self, "Catalog", bucket=self.lake_bucket)
