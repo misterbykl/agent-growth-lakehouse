@@ -228,3 +228,10 @@ CLAUDE.md
 
 # macOS Finder metadata
 .DS_Store
+
+# Local Spark notebooks: their outputs show sample events, including user logins.
+infra/notebooks/
+# Files Spark creates in the working directory when no catalog is configured.
+spark-warehouse/
+metastore_db/
+derby.log

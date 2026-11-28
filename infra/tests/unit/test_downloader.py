@@ -79,7 +79,10 @@ def test_log_group_is_removed_with_the_stack():
 
 def _s3_statements(template: Template) -> list[dict]:
     statements = []
-    for policy in template.find_resources("AWS::IAM::Policy").values():
+    # Only the downloader's policies; other roles in the stack (the Glue job) write elsewhere.
+    for logical_id, policy in template.find_resources("AWS::IAM::Policy").items():
+        if not logical_id.startswith("Downloader"):
+            continue
         for statement in policy["Properties"]["PolicyDocument"]["Statement"]:
             actions = statement["Action"]
             actions = actions if isinstance(actions, list) else [actions]
