@@ -7,6 +7,7 @@ from constructs import Construct
 
 from infra.catalog import Catalog
 from infra.downloader import Downloader
+from infra.loader import Loader
 from infra.pseudonymisation import Pseudonymisation
 from infra.query import QueryEngine
 
@@ -34,3 +35,10 @@ class LakehouseStack(Stack):
         self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
         self.catalog = Catalog(self, "Catalog", bucket=self.lake_bucket)
         self.pseudonymisation = Pseudonymisation(self, "Pseudonymisation")
+        self.loader = Loader(
+            self,
+            "Loader",
+            bucket=self.lake_bucket,
+            raw_prefix=RAW_PREFIX,
+            hmac_key=self.pseudonymisation.hmac_key,
+        )

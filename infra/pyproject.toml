@@ -12,3 +12,7 @@ dev = [
     "boto3>=1.44.11",
     "pytest==8.4.2",
 ]
+spark = [
+    "jupyterlab>=4.6.6",
+    "pyspark>=3.5.4,<3.6",
+]

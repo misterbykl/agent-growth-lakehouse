@@ -27,6 +27,18 @@ The downloader writes each GH Archive hour unchanged to `raw/YYYY-MM-DD-H.json.g
 
 The Glue database `agent_growth_lakehouse` holds the Iceberg table `events`, stored under `warehouse/events/` in the lake bucket, outside the `raw/` lifecycle rule. CloudFormation creates the table with its schema and partition spec (`month(created_at)`, `bucket(4, repo_id)`), defined in `infra/catalog.py` ([ADR-0005](../docs/adr/0005-iceberg-table-design.md)). `SHOW CREATE TABLE` in Athena prints `created_at` as `timestamp` and leaves out which columns are required; the Iceberg metadata file under `warehouse/events/metadata/` holds the actual types (`created_at` is `timestamptz`).
 
+## Local Spark
+
+The Glue job's code can be tried on this machine with the same Spark minor version (3.5) and Iceberg version (1.7.1) as Glue 5.0. A file-based Iceberg catalog in `data/warehouse/` stands in for the Glue Data Catalog; IAM, S3 and Glue settings are only tested by a run on Glue. Java 11 or 17 is required.
+
+```bash
+uv sync --group spark            # PySpark and JupyterLab, kept out of the default install
+uv run --group spark pytest      # also runs the transform tests, which are skipped without PySpark
+uv run --group spark jupyter lab # notebooks go in infra/notebooks/, which git ignores
+```
+
+`dev/local_spark.py` creates the session and the local events table from the same schema as `infra/catalog.py`. Sample hours go to `data/raw/`, which git ignores.
+
 ## Full cleanup
 
 `cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19:
