@@ -149,13 +149,14 @@ def merge(spark: SparkSession, batch: DataFrame, table: str) -> None:
 
     batch.createOrReplaceTempView("temp_events_table")
 
-    # They cannot split an event from its copy: an event's created_at never changes.
+    # The time bounds let Iceberg prune the target to the batch's months. They cannot split an
+    # event from its copy: an event's created_at never changes.
     bounds = batch.agg(F.date_format(F.min("created_at"), "yyyy-MM-dd HH:mm:ss").alias("min_created_at"),
                        F.date_format(F.max("created_at"), "yyyy-MM-dd HH:mm:ss").alias("max_created_at")).first()
     min_created_at, max_created_at = bounds["min_created_at"], bounds["max_created_at"]
     spark.sql(
         f"""MERGE INTO {table} t USING temp_events_table e
-        ON (t.event_id = e.event_id AND t.created_at = e.created_at 
+        ON (t.event_id = e.event_id AND t.created_at = e.created_at
         AND t.created_at BETWEEN TIMESTAMP '{min_created_at}' AND TIMESTAMP '{max_created_at}')
         WHEN NOT MATCHED THEN INSERT *""")
 
