@@ -28,16 +28,16 @@ REPOS_CSV_PATH = Path(__file__).resolve().parents[2] / "reference" / "repos.csv"
 # Glue 5.0: Spark 3.5 with Iceberg 1.7.1 built in (`--datalake-formats iceberg`).
 GLUE_VERSION = "5.0"
 # G.1X is the smallest Spark worker (1 DPU: 4 vCPU, 16 GB). Ten workers are one driver and nine
-# executors. The backfill loads one month per run, about 720 files of about 36 MB each; with two
-# workers a month would take about an hour, longer than the timeout (ADR-0006). The DPU-hours of
-# a run stay about the same: more workers finish sooner.
+# executors. The backfill loads two to four months per run, 1,500 to 2,900 files; with two workers
+# that does not fit inside the timeout (ADR-0006). Reading the files costs about the same DPU-hours
+# with more workers, but the fixed time of a run is billed for every worker.
 WORKER_TYPE = "G.1X"
 NUMBER_OF_WORKERS = 10
 # FLEX runs on spare capacity: it may start later, and costs about a third less per DPU-hour.
 # Nothing waits for this job, so the delay does not matter.
 EXECUTION_CLASS = "FLEX"
 # Stops a run that hangs, so it cannot keep charging. With the worker count it caps what one run
-# can cost: 10 DPU for half an hour is 5 DPU-hours. A month should take about a quarter of an hour.
+# can cost: 10 DPU for half an hour is 5 DPU-hours. December 2025 (744 files) took 230 seconds.
 TIMEOUT_MINUTES = 30
 # Two runs at once would both commit to the table; Iceberg would reject one of them, so the
 # second run is refused at the start instead.
