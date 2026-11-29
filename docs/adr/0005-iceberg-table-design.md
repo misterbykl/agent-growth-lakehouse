@@ -62,7 +62,7 @@ The decision has two parts: what a row holds, and how the rows are laid out.
 
 | Column | Source | Used for |
 | --- | --- | --- |
-| `event_id` | `id` | Uniqueness; a key for `MERGE` in incremental loads; detecting rows loaded twice |
+| `event_id` | `id` | With `created_at`, the identity of an event: a key for `MERGE` in incremental loads; detecting rows loaded twice. Not unique on its own: GH Archive shows some IDs twice for different events ([ADR-0006](0006-loading-job.md)) |
 | `event_type` | `type` | Star and PR metrics; type-mix checks |
 | `action` | `payload.action` | `opened` PRs; empty for most other types |
 | `repo_id` | `repo.id` | Join key to the repository dimension (ADR-0003) |
@@ -148,7 +148,7 @@ Turned into checklist items on #9:
 
 - Create the table with the ten columns (`created_at` as a UTC timestamp) and the partition specification above before Lake Formation registration.
 - Create the HMAC key as a Secrets Manager secret in the stack, readable only by the Glue job's role. Measure what `cdk destroy` does with it: Secrets Manager normally keeps a deleted secret for a recovery window of 7 to 30 days. Add the result to Full cleanup.
-- Make re-runs idempotent on `event_id`, for example with `MERGE` or by overwriting the partitions a run touches, so a repeated run does not load an event twice.
+- Make re-runs idempotent on `event_id` (corrected in ADR-0006 to `event_id` and `created_at`), for example with `MERGE` or by overwriting the partitions a run touches, so a repeated run does not load an event twice.
 - Compact after the backfill (Athena `OPTIMIZE ... REWRITE DATA USING BIN_PACK` or Glue's automatic compaction) and record the file count before and after.
 - Expiring old snapshots (`VACUUM`) removes the versions that time travel reads, so the retention period has to keep at least one earlier version for the time-travel query.
 

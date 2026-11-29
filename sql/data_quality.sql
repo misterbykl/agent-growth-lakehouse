@@ -8,6 +8,7 @@
 -- a match means the loading job filtered, joined and deduplicated correctly.
 
 -- 1. Totals. Sample day: 3,005 events, 872 actors, 32 or fewer repositories.
+--    Full window, loaded 2026-11-29: 1,070,491 events, 270,102 actors, 32 repositories.
 SELECT
   count(*) AS events,
   count(DISTINCT actor_key) AS actors,
@@ -31,8 +32,10 @@ FROM agent_growth_lakehouse.events
 GROUP BY event_type
 ORDER BY events DESC;
 
--- 4. Hours that have events. Expected: one hour for every loaded file, and total_events equal
---    to check 1. Sample day: 24 hours, 3,005 events. Full window: 8,760 hours.
+-- 4. Hours that have events. Expected: total_events equal to check 1, and about one hour for
+--    every loaded file. Sample day: 24 hours, 3,005 events. Full window: 8,757 of 8,760 hours.
+--    An hour without events is a gap only if its raw file holds tracked events: the three
+--    missing hours were checked in the raw files and hold none (ADR-0006).
 --    If hours are missing, run the inner query on its own to see which.
 SELECT
   sum(hourly.events) AS total_events,

@@ -1,7 +1,7 @@
 # ADR-0006: Loading job
 
 - Status: Accepted
-- Date: 2026-11-28
+- Date: 2026-11-28, revised 2026-11-29 (event identity, backfill measurements)
 
 ## Context
 
@@ -23,13 +23,37 @@ What we measured ourselves (Glue 5.0, G.1X workers, Flex):
 | 2026-11-28, same window again | 2 | 0 rows added; an empty snapshot was committed | about 120 s, from the DPU hours | 0.066 |
 | 2026-11-29, December 2025 (744 files, 25.76 GiB) | 10 | 82,001 rows in the table, 744 hours with events, no duplicate `event_id` | 230 s | 0.641 |
 
-The December run cost about USD 0.19 at the Flex price of USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). Downloading its 720 missing files took 127 seconds.
+| 2026-11-29, part 1: 2025-11 to 2026-02 (2,880 files, 99.7 GiB) | 10 | 514,760 rows, 2,880 hours with events | 504 s | 1.402 |
+| 2026-11-29, part 2: 2026-03 to 2026-05 (2,208 files, about 71 GiB), first try | 10 | Failed: one raw file was missing. Nothing was written | 80 s | 0.224 |
+| 2026-11-29, part 2 again, after the missing hour was downloaded | 10 | 889,681 rows, 5,088 hours with events | 371 s | 0.868 |
+| 2026-11-29, part 1 again, after the event identity fix | 10 | Rows that the first load had dropped are added (see below) | 472 s | 1.314 |
+| 2026-11-29, part 2 again, after the event identity fix | 10 | 889,694 rows: 13 more than before the fix | 386 s | 1.074 |
+| 2026-11-29, part 3: 2026-06 to 2026-08 (2,208 files, about 41 GiB) | 10 | 961,319 rows | 319 s | 0.888 |
+| 2026-11-29, part 4: 2026-09 to 2026-10 (1,464 files, 26.1 GiB) | 10 | 1,070,491 rows, 270,102 distinct `actor_key`, 32 repositories | 312 s | 0.867 |
+
+Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). The December run cost about USD 0.19.
+
+**The backfill as a whole.** The window is loaded: 8,760 files, 237.7 GiB of raw data, 1,070,491 rows.
+
+- The four parts used 4.03 DPU hours, about USD 1.17. With the December run, the failed run and the two reloads, the ten-worker runs add up to 7.28 DPU hours, about USD 2.11.
+- Downloads: 720 files in 127 seconds, 2,136 in 375, 2,208 in 379 and 2,208 in 260. The time of the last download was not recorded.
+- One download failed out of 8,736: the request for hour `2026-05-20-22` timed out while reading from GH Archive. The message was not retried before the load started, so the job stopped on the missing file. Downloading that hour again fixed it.
+- 8,757 of the 8,760 hours have events. The three raw files were read with `jq`: one holds 587 events where its neighbours hold about 160,000, and two are full but hold no event of a tracked repository. Nothing was lost in the job.
+
+**`event_id` does not identify an event.** Data quality check 2 found three IDs twice in the table after part 2. In the first seven months, 16 IDs appear twice:
+
+- The two rows are different events every time: a different event type in all 16 pairs, a different repository in 14.
+- The second event comes 59 to 68 days after the first. The gap shrinks over the window: 65 to 68 days for IDs first seen in November and December, 59 to 60 for March.
+- Why GH Archive shows the same ID twice is not known.
+- The job treated the second event as a copy and dropped it without an error. 13 events were lost this way, about 0.0015% of the rows. Three pairs were in the table only because their two events fell into different parts.
+- After the fix, loading parts 1 and 2 again added exactly those 13 rows.
 
 What we estimated but have not measured:
 
 - **The first estimate was wrong by a factor of three.** Scaling the sample day by size (0.089 ÷ 0.86 × 245 GiB) gave 25.5 DPU hours, about USD 7.4, and USD 9.3 for the whole backfill. The December run used 0.641 DPU hours where that estimate said 2.2. Most of the sample day's run was fixed work (starting Spark, the commit), and scaling by size multiplied that share as well.
-- **A rough split from the two loads:** about 130 seconds of fixed time per run and about 1.2 executor seconds per file. Two points only, so this is a guide and not a model to rely on.
-- **The full window.** Scaled from December by size: about 6 DPU hours, or about 8 if every month cost as much as December. That is USD 1.8 to 2.2 for Glue. With about USD 1.4 for seven days of raw storage and about USD 0.5 for the secret and requests, the backfill is about USD 4, against a monthly budget of USD 10.
+- **A rough split from the first two loads:** about 130 seconds of fixed time per run and about 1.2 executor seconds per file. It did not hold: parts 2 and 3 have the same number of files and took 371 and 319 seconds. The size of the files matters as well as their number.
+- **The full window.** Scaled from December by size, the estimate was 6 to 8 DPU hours, USD 1.8 to 2.2 for Glue. The four parts used 4.03. The later months are smaller than December: GH Archive collected fewer events ([ADR-0002](0002-data-source-and-validation.md)).
+- **The bill.** Storage, requests and the secret are still estimates: about USD 1.4 for seven days of raw storage and about USD 0.5 for the rest. With Glue at USD 2.11 the backfill is about USD 4, against a monthly budget of USD 10. The billed amount has not been read yet.
 
 ## Options
 
@@ -58,12 +82,15 @@ What we estimated but have not measured:
 
 **Window parameters (A).** Raw files expire, so loading a window again has to be a deliberate, visible action. The bookmark's hidden state works against that. Bookmarks are switched off explicitly.
 
-**Insert-only `MERGE` on `event_id` (A).** Overwriting partitions (B) is wrong for a monthly partition and a daily load. Delete-then-append (C) is not atomic.
+**Insert-only `MERGE` (A), on `event_id` and `created_at`.** Overwriting partitions (B) is wrong for a monthly partition and a daily load. Delete-then-append (C) is not atomic.
+
+The first version merged on `event_id` alone, as option A is written above. That lost events, because GH Archive shows some IDs twice for different events. Since 2026-11-29 an event is identified by its ID and its time together. Two rows are the same event only if both are equal.
 
 Details of the merge:
 
-- The `ON` condition also bounds `t.created_at` to the batch's own range, as literal timestamps. Without it the merge reads the whole table; with it Iceberg prunes to the batch's months. This cannot separate an event from its copy, because an event's `created_at` never changes. Spark rejects a subquery in a `MERGE` condition, so the bounds are computed first.
-- The batch is deduplicated on `event_id` before the merge.
+- The `ON` condition also bounds `t.created_at` to the batch's own range, as literal timestamps. Without it the merge reads the whole table; with it Iceberg prunes to the batch's months. This cannot separate an event from its copy, because a copy has the same `created_at`, which is part of the identity. Spark rejects a subquery in a `MERGE` condition, so the bounds are computed first.
+- The batch is deduplicated on `event_id` and `created_at` before the merge.
+- `created_at` has a precision of one second. Two different events with the same ID in the same second would still become one row. The closest pair we measured is 59 days apart.
 - A window with no tracked events makes no commit.
 
 **The HMAC key stays out of the query plan.** The job reads the key once on the driver, and the Python UDF closes over it. Passed as a literal column instead, the key appears in `explain()` output and in the Spark UI. The UDF runs after the repository filter, on about 3,000 rows a day instead of 3.6 million. A missing user ID gives a null `actor_key`, which the required column rejects, so the run fails instead of loading a made-up user.
@@ -82,7 +109,8 @@ Left open: compaction and snapshot expiry stay on #9.
 
 ### Positive
 
-- Interruption: a run that fails or is stopped can be started again with the same window. Checked on Glue: the second run added nothing.
+- Interruption: a run that fails or is stopped can be started again with the same window. Checked on Glue: the second run added nothing, and the run that failed on a missing file wrote nothing.
+- Repair: because raw files were still there and a reload only adds what is missing, the 13 lost events were recovered by loading two parts again, for about USD 0.69.
 - Correctness: the row count and the distinct user count of the table match the numbers counted from the raw files with a different engine (Athena on JSON).
 - Billing: about USD 0.02 to 0.03 per sample day. A run that adds rows never rewrites existing files.
 - Permissions: the role reads `raw/`, reads and writes `warehouse/`, reads the one secret and can update only this table. The job receives the secret's name, not its ARN, because the ARN contains the account ID.
@@ -90,6 +118,8 @@ Left open: compaction and snapshot expiry stay on #9.
 
 ### Negative
 
+- A wrong assumption about identity loses rows without an error. The check that found it looks only at the table, and saw the reused IDs only because the window was loaded in parts. Loaded in one run, all 16 second events would have been dropped and the check would have passed.
+- An hour without events is not always a gap. Three hours of the window have a raw file and no event of a tracked repository, so "one hour for every loaded file" cannot be checked from the table alone.
 - A re-run that finds nothing new still commits an empty snapshot: no data file, but a new metadata file and manifest list of a few kB. Accepted. Checking first would read the target a second time on every normal run. Snapshot expiry removes them.
 - The caller tracks which windows are loaded. A day that was never requested is simply missing, and only the hourly counts of the data quality checks show the gap.
 - An event already in the table is never updated. A wrong value needs a delete or a reload, not a re-run.
@@ -99,6 +129,6 @@ Left open: compaction and snapshot expiry stay on #9.
 
 ### Follow-ups
 
-- Record the DPU hours of each part and compare the total with the estimate (#8).
+- Compare the row counts with an independent count for the whole window, not only for the sample day. The pull request coverage of #10 is the first such comparison.
+- Read the billed amount of the backfill once the cost data is complete (#8).
 - Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).
-- Data quality checks on the sample day (#9).
