@@ -1,8 +1,8 @@
 """Glue job that loads raw GH Archive hours into the Iceberg events table (issue #9, ADR-0005).
 
 The job reads the hours of one window from `raw/`, keeps the events of the tracked repositories,
-computes the ADR-0005 columns and merges them into the table on `event_id`, so a window can be
-loaded again without duplicating rows.
+computes the ADR-0005 columns and merges them into the table on `event_id` and `created_at`, so a
+window can be loaded again without duplicating rows.
 """
 
 from pathlib import Path

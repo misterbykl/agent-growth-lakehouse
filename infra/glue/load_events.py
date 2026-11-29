@@ -6,7 +6,7 @@ Archive's format, the same as the seeder:
     --start 2025-12-02-0 --end 2025-12-02-23
 
 Steps: read the window's files, keep the events of the repositories in `repos.csv`, compute the
-ten table columns, and merge them into the table on `event_id`. Loading a window again adds only
+ten table columns, and merge them into the table on `event_id` and `created_at`. Loading a window again adds only
 the events that are not in the table yet.
 
 The Glue and Spark libraries exist only on Glue workers. They are imported inside the functions
@@ -106,7 +106,7 @@ def transform(raw: DataFrame, repos: DataFrame, key: bytes) -> DataFrame:
 
     `raw` has the columns of `raw_schema()`. `repos` is `reference/repos.csv` read with a header,
     so every column is a string (`repo_id`, `full_name`, ...). Returns the columns of
-    TABLE_COLUMNS, with at most one row per `event_id`.
+    TABLE_COLUMNS, with at most one row per `event_id` and `created_at`.
     """
     from pyspark.sql import functions as F
     from pyspark.sql import types as T
@@ -133,7 +133,7 @@ def transform(raw: DataFrame, repos: DataFrame, key: bytes) -> DataFrame:
         F.col("actor.login").endswith("[bot]").alias("is_bot"),
         F.to_timestamp(F.col("created_at"), "yyyy-MM-dd'T'HH:mm:ssX").alias("created_at"))
 
-    return events.dropDuplicates(['event_id']).select(*TABLE_COLUMNS)
+    return events.dropDuplicates(['event_id', 'created_at']).select(*TABLE_COLUMNS)
 
 
 def merge(spark: SparkSession, batch: DataFrame, table: str) -> None:
@@ -149,14 +149,14 @@ def merge(spark: SparkSession, batch: DataFrame, table: str) -> None:
 
     batch.createOrReplaceTempView("temp_events_table")
 
-    # The time bounds let Iceberg prune the target to the batch's months. They cannot split an
-    # event from its copy: an event's created_at never changes.
+    # They cannot split an event from its copy: an event's created_at never changes.
     bounds = batch.agg(F.date_format(F.min("created_at"), "yyyy-MM-dd HH:mm:ss").alias("min_created_at"),
                        F.date_format(F.max("created_at"), "yyyy-MM-dd HH:mm:ss").alias("max_created_at")).first()
     min_created_at, max_created_at = bounds["min_created_at"], bounds["max_created_at"]
     spark.sql(
         f"""MERGE INTO {table} t USING temp_events_table e
-        ON (t.event_id = e.event_id AND t.created_at BETWEEN TIMESTAMP '{min_created_at}' AND TIMESTAMP '{max_created_at}')
+        ON (t.event_id = e.event_id AND t.created_at = e.created_at 
+        AND t.created_at BETWEEN TIMESTAMP '{min_created_at}' AND TIMESTAMP '{max_created_at}')
         WHEN NOT MATCHED THEN INSERT *""")
 
 
