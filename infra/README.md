@@ -27,6 +27,16 @@ The downloader writes each GH Archive hour unchanged to `raw/YYYY-MM-DD-H.json.g
 
 The Glue database `agent_growth_lakehouse` holds the Iceberg table `events`, stored under `warehouse/events/` in the lake bucket, outside the `raw/` lifecycle rule. CloudFormation creates the table with its schema and partition spec (`month(created_at)`, `bucket(4, repo_id)`), defined in `infra/catalog.py` ([ADR-0005](../docs/adr/0005-iceberg-table-design.md)). `SHOW CREATE TABLE` in Athena prints `created_at` as `timestamp` and leaves out which columns are required; the Iceberg metadata file under `warehouse/events/metadata/` holds the actual types (`created_at` is `timestamptz`).
 
+### Loading
+
+The Glue job `glue/load_events.py` loads a window of hours, both included, from `raw/` into the table ([ADR-0006](../docs/adr/0006-loading-job.md)). Its name is the stack output `LoaderJobName`:
+
+```bash
+aws glue start-job-run --job-name <LoaderJobName> --arguments '{"--start":"2025-12-02-0","--end":"2025-12-02-23"}'
+```
+
+A window can be loaded again: the job merges on `event_id` and only inserts events that are not in the table yet. A run fails if one of the window's files is missing. The script's own output is in the log group `/aws-glue/agent-growth-lakehouse/output`; Spark and Glue logs are in `/aws-glue/agent-growth-lakehouse/error`, also for successful runs.
+
 ## Local Spark
 
 The Glue job's code can be tried on this machine with the same Spark minor version (3.5) and Iceberg version (1.7.1) as Glue 5.0. A file-based Iceberg catalog in `data/warehouse/` stands in for the Glue Data Catalog; IAM, S3 and Glue settings are only tested by a run on Glue. Java 11 or 17 is required.
