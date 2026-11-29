@@ -66,6 +66,28 @@ def test_an_event_in_the_table_is_never_changed(spark, table):
     assert spark.table(table).first()["actor_login"] == "alice"
 
 
+def test_event_that_shares_an_id_with_an_earlier_event_is_inserted(spark, table):
+    # GH Archive reuses IDs (ADR-0006). The second batch's time range covers the first event, so
+    # the merge sees it; it must still treat the two as different events.
+    load_events.merge(spark, _batch(spark, [_row(1, actor_login="erin", created_at=datetime(2026, 1, 13, 13, 50))]), table)
+    load_events.merge(
+        spark,
+        _batch(spark, [_row(2, created_at=datetime(2026, 1, 1, 0, 0)),
+                       _row(1, actor_login="frank", created_at=datetime(2026, 3, 16, 8, 8))]),
+        table,
+    )
+    logins = sorted(r.actor_login for r in spark.table(table).filter("event_id = 1").collect())
+    assert logins == ["erin", "frank"]
+
+
+def test_loading_events_that_share_an_id_again_adds_nothing(spark, table):
+    batch = _batch(spark, [_row(1, actor_login="erin", created_at=datetime(2026, 1, 13, 13, 50)),
+                           _row(1, actor_login="frank", created_at=datetime(2026, 3, 16, 8, 8))])
+    load_events.merge(spark, batch, table)
+    load_events.merge(spark, batch, table)
+    assert _count(spark, table) == 2
+
+
 def test_merge_only_appends_files(spark, table):
     # With only WHEN NOT MATCHED, Iceberg writes new files and rewrites none, so every commit
     # is an append. A WHEN MATCHED clause would turn it into an overwrite.

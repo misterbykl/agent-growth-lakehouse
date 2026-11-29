@@ -14,10 +14,11 @@ SELECT
   count(DISTINCT repo_id) AS repositories
 FROM agent_growth_lakehouse.events;
 
--- 2. No event is loaded twice. Expected: no rows.
-SELECT event_id, count(*) AS copies
+-- 2. No event is loaded twice. An event is identified by its ID and its time: GH Archive reuses
+--    IDs for different events, about two months apart (ADR-0006). Expected: no rows.
+SELECT event_id, created_at, count(*) AS copies
 FROM agent_growth_lakehouse.events
-GROUP BY event_id
+GROUP BY event_id, created_at
 HAVING count(*) > 1;
 
 -- 3. Event type mix. Sample day: 435 WatchEvent; 274 PullRequestEvent, 80 of them opened.

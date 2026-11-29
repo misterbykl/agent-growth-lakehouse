@@ -42,6 +42,10 @@ EVENTS = [
     _event(104, "PullRequestEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "carol", action="opened"),
     # A missing user ID; it must not become the HMAC of the text "None".
     _event(105, "WatchEvent", OPENCLAW, "openclaw/openclaw", "dave", actor_id=None, action="started"),
+    # Two different events that share an ID, two months apart. GH Archive reuses IDs: measured
+    # on 2026-11-29, three such pairs in the first seven months of the window (ADR-0006).
+    _event(106, "DeleteEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "erin", created_at="2026-01-13T13:50:25Z"),
+    _event(106, "WatchEvent", OPENCLAW, "openclaw/openclaw", "frank", action="started", created_at="2026-03-16T08:08:26Z"),
 ]
 
 
@@ -71,12 +75,19 @@ def test_column_types_match_the_table(batch):
 
 def test_only_tracked_repositories_are_kept(batch):
     _, rows = batch
-    assert set(rows) == {101, 102, 104, 105}
+    assert set(rows) == {101, 102, 104, 105, 106}
 
 
 def test_duplicate_events_are_loaded_once(batch):
     result, _ = batch
     assert result.filter("event_id = 104").count() == 1
+
+
+def test_events_that_share_an_id_at_different_times_are_both_kept(batch):
+    # An event is identified by its ID and its time, not by the ID alone.
+    result, _ = batch
+    types = {row["event_type"] for row in result.filter("event_id = 106").collect()}
+    assert types == {"DeleteEvent", "WatchEvent"}
 
 
 def test_repo_owner_comes_from_repos_csv(batch):
