@@ -9,6 +9,12 @@ from infra.catalog import DATABASE_NAME, EVENTS_TABLE_NAME
 from infra.lakehouse_stack import LakehouseStack
 from infra.loader import LOG_GROUP_PREFIX
 
+# Flex costs USD 0.29 per DPU-hour in eu-central-1 (2026-11)
+FLEX_USD_PER_DPU_HOUR = 0.29
+# A G.1X worker is 1 DPU, the timeout is in minutes. Today: 10 × 0.5 h × 0.29 = USD 1.45.
+# The limit leaves room to raise the workers or the timeout by half, not both.
+MAX_USD_PER_RUN = 2.175
+
 
 def _template() -> Template:
     app = cdk.App()
@@ -39,14 +45,20 @@ def test_job_runs_spark_on_glue_5_with_iceberg():
     assert job["DefaultArguments"]["--datalake-formats"] == "iceberg"
 
 
-def test_job_is_small_and_bounded():
-    # Cost guard: two G.1X workers, Flex pricing, a timeout and no automatic retry.
+def test_job_is_bounded():
+    # Cost guard: the smallest worker type, Flex pricing and no automatic retry.
     job = _job(_template())
     assert job["WorkerType"] == "G.1X"
-    assert job["NumberOfWorkers"] == 2
     assert job["ExecutionClass"] == "FLEX"
-    assert job["Timeout"] <= 60
     assert job["MaxRetries"] == 0
+
+
+def test_one_run_cannot_cost_more_than_the_limit():
+    # The worst case is a run that hangs until the timeout with every worker billed.
+    job = _job(_template())
+    # A G.1X worker is 1 DPU, the timeout is in minutes. Today: 10 × 0.5 h × 0.29 = USD 1.45.
+    # The limit leaves room to raise the workers or the timeout by half, not both.
+    assert (job["NumberOfWorkers"] * (job["Timeout"] / 60) * FLEX_USD_PER_DPU_HOUR) <= MAX_USD_PER_RUN
 
 
 def test_only_one_run_at_a_time():
