@@ -24,7 +24,8 @@ What we measured ourselves (2026-11-28, sample day 2025-12-02, Glue 5.0, two G.1
 
 What we estimated but have not measured:
 
-- **The full window.** Reading the gzip files dominates a run, so cost should grow with the data: about 365 × 0.07 to 0.09, roughly 25 to 33 DPU hours. At the public Flex price of about USD 0.29 per DPU hour that is about USD 7 to 10, close to the whole monthly budget. To be calculated properly before the backfill (#8).
+- **The full window.** Reading the gzip files dominates a run, so cost should grow with the data. The sample day is 0.856 GiB and the window about 245 GiB (ADR-0001): 0.089 ÷ 0.856 × 245 is about 25.5 DPU hours. At the Flex price of USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25) that is about USD 7.4. With about USD 1.4 for seven days of raw storage and about USD 0.5 for the secret and requests, the backfill is about USD 9.3, against a monthly budget of USD 10. The estimate is scaled from one run of one large day; the fixed share of a run is not known.
+- **Run time.** The sample day took about 2.7 minutes with two workers, so a month would take about an hour and the full window more than twelve.
 
 ## Options
 
@@ -63,7 +64,14 @@ Details of the merge:
 
 **The HMAC key stays out of the query plan.** The job reads the key once on the driver, and the Python UDF closes over it. Passed as a literal column instead, the key appears in `explain()` output and in the Spark UI. The UDF runs after the repository filter, on about 3,000 rows a day instead of 3.6 million. A missing user ID gives a null `actor_key`, which the required column rejects, so the run fails instead of loading a made-up user.
 
-Left open: the size of the full run (workers, one run or one per month) is decided with the backfill (#8). Compaction and snapshot expiry stay on #9.
+**The backfill runs one month at a time, with ten workers, across two billing months.** Twelve runs instead of one:
+
+- Each run is its own measurement. If the first month uses more than 2.5 DPU hours, the backfill stops and the estimate is redone.
+- Ten workers and the 30-minute timeout cap one run at 5 DPU hours, about USD 1.45. DPU hours are about the same as with two workers; only the run time changes.
+- The months loaded before the end of November are billed to November, the rest to December, so neither month comes close to the budget.
+- The download follows the same order, because raw files expire after seven days.
+
+Left open: compaction and snapshot expiry stay on #9.
 
 ## Consequences
 
@@ -86,6 +94,6 @@ Left open: the size of the full run (workers, one run or one per month) is decid
 
 ### Follow-ups
 
-- Calculate the cost of the full run before #8 and decide whether to split it across two billing months.
+- Record the DPU hours of each monthly run and compare the total with the estimate (#8).
 - Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).
 - Data quality checks on the sample day (#9).
