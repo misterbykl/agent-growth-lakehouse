@@ -43,6 +43,12 @@ TABLE_COLUMNS = [
     "is_bot",
     "created_at",
 ]
+# Event types excluded from the silent drop of events without a repository. The star and pull
+# request metrics rely on `repo.id` being present in every one of these events (ADR-0003), so
+# one without it has to stop the run instead of disappearing in the join.
+EXCLUDED_EVENT_TYPES = [
+    "PullRequestEvent", "WatchEvent"
+]
 
 
 def parse_hour(value: str) -> datetime:
@@ -107,6 +113,9 @@ def transform(raw: DataFrame, repos: DataFrame, key: bytes) -> DataFrame:
     `raw` has the columns of `raw_schema()`. `repos` is `reference/repos.csv` read with a header,
     so every column is a string (`repo_id`, `full_name`, ...). Returns the columns of
     TABLE_COLUMNS, with at most one row per `event_id` and `created_at`.
+
+    A star or pull request event without a repository is kept with a null `repo_id`, so that
+    writing the batch fails (see EXCLUDED_EVENT_TYPES).
     """
     from pyspark.sql import functions as F
     from pyspark.sql import types as T
@@ -120,7 +129,14 @@ def transform(raw: DataFrame, repos: DataFrame, key: bytes) -> DataFrame:
 
     narrowed_repos = repos.select(F.col("repo_id").cast(T.LongType()),
                                   F.split(F.col("full_name"), "/")[0].alias("repo_owner"))
-    tracked = raw.join(F.broadcast(narrowed_repos), raw.repo.id == narrowed_repos.repo_id)
+
+    # A left join followed by a filter: an inner join would drop an event without `repo.id`
+    # without a trace. Kept are the events of a tracked repository and, for the types above, the
+    # events that have no repository at all. Those get a null `repo_id`, which the required
+    # column rejects when the batch is written, so the run fails.
+    tracked = raw.join(F.broadcast(narrowed_repos), (raw.repo.id == narrowed_repos.repo_id), "left").where(
+        narrowed_repos.repo_id.isNotNull() | (raw.repo.id.isNull() & raw.type.isin(EXCLUDED_EVENT_TYPES)))
+
     events = tracked.select(
         F.col("id").cast(T.LongType()).alias("event_id"),
         F.col("type").alias("event_type"),

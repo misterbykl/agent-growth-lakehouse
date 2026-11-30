@@ -88,6 +88,19 @@ def test_loading_events_that_share_an_id_again_adds_nothing(spark, table):
     assert _count(spark, table) == 2
 
 
+def test_event_without_a_repository_fails_the_load(spark, table):
+    # repo_id is a required column: a null stops the write, and nothing of the batch is loaded.
+    from pyspark.sql import types as T
+
+    nullable = T.StructType([T.StructField(f.name, f.dataType, True) for f in spark.table(TABLE).schema])
+    without_repo = list(_row(2))
+    without_repo[3] = None
+    batch = spark.createDataFrame([_row(1), tuple(without_repo)], schema=nullable)
+    with pytest.raises(Exception):
+        load_events.merge(spark, batch, table)
+    assert _count(spark, table) == 0
+
+
 def test_merge_only_appends_files(spark, table):
     # With only WHEN NOT MATCHED, Iceberg writes new files and rewrites none, so every commit
     # is an append. A WHEN MATCHED clause would turn it into an overwrite.
