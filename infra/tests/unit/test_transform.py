@@ -37,6 +37,7 @@ EVENTS = [
     _event(101, "WatchEvent", OPENCLAW, "steipete/openclaw", "alice", actor_id=583231, action="started"),
     _event(102, "PushEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "dependabot[bot]", actor_id=49699333),
     _event(103, "WatchEvent", UNTRACKED, "someone/else", "bob", action="started"),
+    _event(110, "PushEvent", UNTRACKED, "someone/else", "bob"),
     # The same event in two hour files.
     _event(104, "PullRequestEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "carol", action="opened"),
     _event(104, "PullRequestEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "carol", action="opened"),
@@ -46,6 +47,11 @@ EVENTS = [
     # on 2026-11-29, three such pairs in the first seven months of the window (ADR-0006).
     _event(106, "DeleteEvent", AUTOGPT, "Significant-Gravitas/AutoGPT", "erin", created_at="2026-01-13T13:50:25Z"),
     _event(106, "WatchEvent", OPENCLAW, "openclaw/openclaw", "frank", action="started", created_at="2026-03-16T08:08:26Z"),
+    # Events without a repository. The star and pull request metrics rely on `repo.id` being
+    # there (ADR-0003); a ForkEvent without one was measured and is not used.
+    _event(107, "WatchEvent", None, None, "grace", action="started"),
+    _event(108, "PullRequestEvent", None, None, "heidi", action="opened"),
+    _event(109, "ForkEvent", None, None, "ivan"),
 ]
 
 
@@ -75,7 +81,22 @@ def test_column_types_match_the_table(batch):
 
 def test_only_tracked_repositories_are_kept(batch):
     _, rows = batch
-    assert set(rows) == {101, 102, 104, 105, 106}
+    assert 103 not in rows
+    assert 110 not in rows
+    assert {101, 102, 104, 105, 106} <= set(rows)
+
+
+def test_star_or_pull_request_without_a_repository_is_kept_without_repo_id(batch):
+    # Null, so the NOT NULL column rejects the row when it is written; the run fails loudly
+    # instead of losing the event in the join.
+    _, rows = batch
+    assert rows[107]["repo_id"] is None
+    assert rows[108]["repo_id"] is None
+
+
+def test_other_event_types_without_a_repository_are_dropped(batch):
+    _, rows = batch
+    assert 109 not in rows
 
 
 def test_duplicate_events_are_loaded_once(batch):
