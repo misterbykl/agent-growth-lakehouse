@@ -78,6 +78,6 @@ Option A is dismissed because matching on the current name silently drops events
 ### Follow-ups
 - Observability: track monthly event counts per repository. A series that suddenly drops to zero points to a deleted and recreated repository or to a filter bug.
 - Communication: the README states that charts use each repository's name as of 2026-11-24, which may differ from its name at the time of an event.
-- Dependencies: a data quality check in the Glue job verifies that `repo.id` is present in every `WatchEvent` and `PullRequestEvent` of the window, the condition set by [ADR-0002](0002-data-source-and-validation.md). Other event types are not used; 4 of 151,462 events in one sampled hour were `ForkEvent`s without a repository.
+- Dependencies: a data quality check in the Glue job verifies that `repo.id` is present in every `WatchEvent` and `PullRequestEvent` of the window, the condition set by [ADR-0002](0002-data-source-and-validation.md). Other event types are not used; 4 of 151,462 events in one sampled hour were `ForkEvent`s without a repository. Measured on 2026-12-01: the whole window was loaded with the check and no run failed, so the condition holds for all 8,760 hours ([ADR-0006](0006-loading-job.md)).
 - Dependencies: the API coverage script searches with `repo:owner/name`, which does not accept an ID. It reads the name from `full_name` in `repos.csv`.
 - Correctness: before the backfill and before the coverage script, check that every ID in `repos.csv` still returns `200 OK` from `GET /repositories/{id}` and that its name matches `full_name`.

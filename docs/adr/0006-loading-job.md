@@ -22,7 +22,6 @@ What we measured ourselves (Glue 5.0, G.1X workers, Flex):
 | 2026-11-28, sample day 2025-12-02 (24 files, 0.86 GiB, 3,598,504 events) | 2 | 3,005 rows, 872 distinct `actor_key`, the same as counted from the raw files for ADR-0005 | about 160 s, from the DPU hours | 0.089 |
 | 2026-11-28, same window again | 2 | 0 rows added; an empty snapshot was committed | about 120 s, from the DPU hours | 0.066 |
 | 2026-11-29, December 2025 (744 files, 25.76 GiB) | 10 | 82,001 rows in the table, 744 hours with events, no duplicate `event_id` | 230 s | 0.641 |
-
 | 2026-11-29, part 1: 2025-11 to 2026-02 (2,880 files, 99.7 GiB) | 10 | 514,760 rows, 2,880 hours with events | 504 s | 1.402 |
 | 2026-11-29, part 2: 2026-03 to 2026-05 (2,208 files, about 71 GiB), first try | 10 | Failed: one raw file was missing. Nothing was written | 80 s | 0.224 |
 | 2026-11-29, part 2 again, after the missing hour was downloaded | 10 | 889,681 rows, 5,088 hours with events | 371 s | 0.868 |
@@ -30,12 +29,17 @@ What we measured ourselves (Glue 5.0, G.1X workers, Flex):
 | 2026-11-29, part 2 again, after the event identity fix | 10 | 889,694 rows: 13 more than before the fix | 386 s | 1.074 |
 | 2026-11-29, part 3: 2026-06 to 2026-08 (2,208 files, about 41 GiB) | 10 | 961,319 rows | 319 s | 0.888 |
 | 2026-11-29, part 4: 2026-09 to 2026-10 (1,464 files, 26.1 GiB) | 10 | 1,070,491 rows, 270,102 distinct `actor_key`, 32 repositories | 312 s | 0.867 |
+| 2026-12-01, part 1 again, with the `repo.id` check | 10 | Succeeded | 525 s | 1.219 |
+| 2026-12-01, part 2 again, with the `repo.id` check | 10 | Succeeded | 421 s | 0.946 |
+| 2026-12-01, part 3 again, with the `repo.id` check | 10 | Succeeded | 361 s | 0.741 |
+| 2026-12-01, part 4 again, with the `repo.id` check | 10 | Succeeded; 1,070,491 rows, 270,102 distinct `actor_key`, as before | 229 s | 0.446 |
 
 Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). The December run cost about USD 0.19.
 
 **The backfill as a whole.** The window is loaded: 8,760 files, 237.7 GiB of raw data, 1,070,491 rows.
 
-- The four parts used 4.03 DPU hours, about USD 1.17. With the December run, the failed run and the two reloads, the ten-worker runs add up to 7.28 DPU hours, about USD 2.11.
+- The four parts used 4.03 DPU hours, about USD 1.17. With the December run, the failed run and the two reloads, the ten-worker runs of November add up to 7.28 DPU hours, about USD 2.11.
+- Loading the four parts again on 2026-12-01 for the `repo.id` check used 3.35 DPU hours, about USD 0.97. All ten-worker runs together: 10.63 DPU hours, about USD 3.08.
 - Downloads: 720 files in 127 seconds, 2,136 in 375, 2,208 in 379, 2,208 in 260 and 1,464 in 169. That is 5.7 to 8.7 files per second.
 - One download failed out of 8,736: the request for hour `2026-05-20-22` timed out while reading from GH Archive. The message was not retried before the load started, so the job stopped on the missing file. Downloading that hour again fixed it.
 - 8,757 of the 8,760 hours have events. The three raw files were read with `jq`: one holds 587 events where its neighbours hold about 160,000, and two are full but hold no event of a tracked repository. Nothing was lost in the job.
@@ -48,12 +52,17 @@ Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). 
 - The job treated the second event as a copy and dropped it without an error. 13 events were lost this way, about 0.0015% of the rows. Three pairs were in the table only because their two events fell into different parts.
 - After the fix, loading parts 1 and 2 again added exactly those 13 rows.
 
+**Every star and pull request event has a repository.** [ADR-0003](0003-repository-identity.md) matches events on `repo.id`, so an event without one would vanish in the join. The job now keeps a `WatchEvent` or `PullRequestEvent` without `repo.id` and gives it a null `repo_id`, which the required column rejects. All four parts were loaded again with this check on 2026-12-01:
+
+- All four runs succeeded, so no such event exists in the 8,760 hours.
+- The table has the same 1,070,491 rows and 270,102 distinct `actor_key` as before: a full reload of the window added nothing.
+
 What we estimated but have not measured:
 
 - **The first estimate was wrong by a factor of three.** Scaling the sample day by size (0.089 ÷ 0.86 × 245 GiB) gave 25.5 DPU hours, about USD 7.4, and USD 9.3 for the whole backfill. The December run used 0.641 DPU hours where that estimate said 2.2. Most of the sample day's run was fixed work (starting Spark, the commit), and scaling by size multiplied that share as well.
 - **A rough split from the first two loads:** about 130 seconds of fixed time per run and about 1.2 executor seconds per file. It did not hold: parts 2 and 3 have the same number of files and took 371 and 319 seconds. The size of the files matters as well as their number.
 - **The full window.** Scaled from December by size, the estimate was 6 to 8 DPU hours, USD 1.8 to 2.2 for Glue. The four parts used 4.03. The later months are smaller than December: GH Archive collected fewer events ([ADR-0002](0002-data-source-and-validation.md)).
-- **The bill.** Storage, requests and the secret are still estimates: about USD 1.4 for seven days of raw storage and about USD 0.5 for the rest. With Glue at USD 2.11 the backfill is about USD 4, against a monthly budget of USD 10. The billed amount has not been read yet.
+- **The bill.** Storage, requests and the secret are still estimates: about USD 1.4 for seven days of raw storage and about USD 0.5 for the rest. With Glue at USD 2.11 the backfill is about USD 4, against a monthly budget of USD 10. Read on 2026-12-01, the budget for the project tag showed USD 2.22 for November, where the measured Glue runs come to about USD 2.16. That figure is a lower bound: cost data can arrive a day late, and the budget counts tagged resources only. Most of the raw storage (about USD 1.2) and the runs of 2026-12-01 fall into December.
 
 ## Options
 
@@ -95,6 +104,8 @@ Details of the merge:
 
 **The HMAC key stays out of the query plan.** The job reads the key once on the driver, and the Python UDF closes over it. Passed as a literal column instead, the key appears in `explain()` output and in the Spark UI. The UDF runs after the repository filter, on about 3,000 rows a day instead of 3.6 million. A missing user ID gives a null `actor_key`, which the required column rejects, so the run fails instead of loading a made-up user.
 
+**A star or pull request event without a repository stops the run.** The join with the repository list is a left join followed by a filter. It keeps the events of tracked repositories and, for `WatchEvent` and `PullRequestEvent` only, the events that have no `repo.id` at all. Those reach the write with a null `repo_id` and fail it, the same way as a null `actor_key`. Other event types without a repository are dropped: the metrics do not use them.
+
 **The backfill runs in four parts of two to four months, with ten workers.** The window is 2025-11-01 to 2026-10-31, 8,760 hours.
 
 - With two workers a month would not fit inside the 30-minute timeout. Ten workers and that timeout cap one run at 5 DPU hours, about USD 1.45; a test checks the cap.
@@ -120,6 +131,7 @@ Left open: compaction and snapshot expiry stay on #9.
 
 - A wrong assumption about identity loses rows without an error. The check that found it looks only at the table, and saw the reused IDs only because the window was loaded in parts. Loaded in one run, all 16 second events would have been dropped and the check would have passed.
 - An hour without events is not always a gap. Three hours of the window have a raw file and no event of a tracked repository, so "one hour for every loaded file" cannot be checked from the table alone.
+- The `repo.id` check sees only events that Spark could parse. The job reads JSON in the default permissive mode: a malformed line becomes a row of nulls, has no event type and is dropped by the filter without being counted.
 - A re-run that finds nothing new still commits an empty snapshot: no data file, but a new metadata file and manifest list of a few kB. Accepted. Checking first would read the target a second time on every normal run. Snapshot expiry removes them.
 - The caller tracks which windows are loaded. A day that was never requested is simply missing, and only the hourly counts of the data quality checks show the gap.
 - An event already in the table is never updated. A wrong value needs a delete or a reload, not a re-run.
@@ -130,5 +142,5 @@ Left open: compaction and snapshot expiry stay on #9.
 ### Follow-ups
 
 - Compare the row counts with an independent count for the whole window, not only for the sample day. The pull request coverage of #10 is the first such comparison.
-- Read the billed amount of the backfill once the cost data is complete (#8).
+- Read the budget again once the cost data for November is complete, and record the final amount (#8).
 - Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).
