@@ -57,6 +57,21 @@ Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). 
 - All four runs succeeded, so no such event exists in the 8,760 hours.
 - The table has the same 1,070,491 rows and 270,102 distinct `actor_key` as before: a full reload of the window added nothing.
 
+**Compaction, time travel and snapshot expiry**, measured with the statements in [`sql/maintenance.sql`](../../sql/maintenance.sql):
+
+| | Before compaction | After |
+| --- | --- | --- |
+| Data files of the current snapshot | 60 | 48, one in each partition |
+| Rows | 1,070,491 | 1,070,491 |
+| Bytes | 27,722,697 | 27,837,150 |
+| Smallest file | 3,103 bytes | 19,068 bytes |
+
+- The backfill left little to compact. Every run wrote one file into each partition it touched, and the window was loaded in a few large runs. Only 12 of the 48 partitions had two files: the four of December 2025, loaded in two runs, and eight that received the 13 rows of the event identity fix.
+- Athena's `OPTIMIZE` on 2026-12-01 rewrote those 12 partitions (394,790 rows) in 4 seconds and scanned 11.95 MB. It committed a `replace` snapshot; every load before it is an `append`.
+- The replaced files stay in S3: 72 Parquet files, of which the table reads 48.
+- Time travel reads the earlier versions: 1,070,491 rows in 60 files just before compaction, and 889,681 rows on the evening of 2026-11-29, before the event identity fix was loaded.
+- `VACUUM` on 2026-12-02, with a snapshot age of three days and at least two snapshots kept, expired the two snapshots of 2026-11-28. 12 of 14 remain, the version before compaction can still be queried, and no data file was deleted: later snapshots use the files of the two expired ones.
+
 What we estimated but have not measured:
 
 - **The first estimate was wrong by a factor of three.** Scaling the sample day by size (0.089 ÷ 0.86 × 245 GiB) gave 25.5 DPU hours, about USD 7.4, and USD 9.3 for the whole backfill. The December run used 0.641 DPU hours where that estimate said 2.2. Most of the sample day's run was fixed work (starting Spark, the commit), and scaling by size multiplied that share as well.
@@ -114,7 +129,7 @@ Details of the merge:
 - Each part is downloaded just before it is loaded. The download is fast enough that the seven-day expiry never gets close.
 - The first plan was one month per run across two billing months, made when the estimate was USD 9.3. The December run was done that way; its measurement replaced both the estimate and the plan.
 
-Left open: compaction and snapshot expiry stay on #9.
+**Maintenance runs in Athena, by hand.** `OPTIMIZE ... REWRITE DATA USING BIN_PACK` compacts and `VACUUM` expires snapshots. Both are single statements and need no new resource; a Spark procedure in a Glue job would cost the fixed time of a run, about USD 0.10, for a table of 28 MB. `VACUUM` keeps snapshots for three days and never fewer than two, set as table properties. Two snapshots keep one earlier version for time travel, and nothing in this project reads a version older than three days.
 
 ## Consequences
 
@@ -135,7 +150,10 @@ Left open: compaction and snapshot expiry stay on #9.
 - A re-run that finds nothing new still commits an empty snapshot: no data file, but a new metadata file and manifest list of a few kB. Accepted. Checking first would read the target a second time on every normal run. Snapshot expiry removes them.
 - The caller tracks which windows are loaded. A day that was never requested is simply missing, and only the hourly counts of the data quality checks show the gap.
 - An event already in the table is never updated. A wrong value needs a delete or a reload, not a re-run.
-- Small files: every run adds files to the partitions it touches (ADR-0005). Compaction is still needed.
+- Small files: every run adds files to the partitions it touches (ADR-0005). After the backfill that was 60 files where 48 are enough; a daily load would add up to 4 files a day.
+- Maintenance is not scheduled. The snapshot age is counted from the moment `VACUUM` runs, so the same statement expires more on a later day, and nothing runs it unless someone does.
+- Compaction frees no storage by itself. The 24 files it replaced are deleted only when every snapshot that uses them has expired, and with two snapshots kept that needs a commit after the compaction.
+- The retention is a table property set in Athena, not in the stack. A table created again by `cdk deploy` starts with Athena's defaults (five days, one snapshot).
 - Performance: the job uses a Python UDF, because Spark 3.5 has no built-in HMAC function. Unnoticeable at this size.
 - Observability: Spark UI and Glue job metrics are off, so stage timings are not visible. The difference between the two measured runs cannot be attributed.
 
@@ -143,4 +161,5 @@ Left open: compaction and snapshot expiry stay on #9.
 
 - Compare the row counts with an independent count for the whole window, not only for the sample day. The pull request coverage of #10 is the first such comparison.
 - Read the budget again once the cost data for November is complete, and record the final amount (#8).
+- Run `VACUUM` again after 2026-12-04 and a later commit, and record whether the 24 replaced files are deleted (72 Parquet files now, 48 expected) (#9).
 - Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).
