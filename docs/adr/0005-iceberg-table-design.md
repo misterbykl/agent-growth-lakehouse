@@ -43,7 +43,7 @@ Constraints from other decisions:
 - Athena charges for at least 10 MB per query ([#18](https://github.com/misterbykl/agent-growth-lakehouse/issues/18)). A full scan of the estimated table costs about the same as that minimum, so partitioning cannot lower query cost in a noticeable way. It changes the number of files and what a query has to open.
 - The workgroup cancels queries above 10 GB scanned. The table is several orders of magnitude below that limit.
 - Data quality checks in #9 look at the event type mix and expect `PushEvent` to be zero after 2026-10-14 ([ADR-0002](0002-data-source-and-validation.md)).
-- Lake Formation will hide the user name column from one role and limit another role to certain rows ([ADR-0007](https://github.com/misterbykl/agent-growth-lakehouse/issues/20), not written yet). A row filter is an expression on the table's own columns, so its key (organisation or `vendor_owned`) must be a column of the filtered table.
+- Lake Formation will hide the user name column from one role and limit another role to certain rows ([ADR-0008](https://github.com/misterbykl/agent-growth-lakehouse/issues/20), not written yet). A row filter is an expression on the table's own columns, so its key (organisation or `vendor_owned`) must be a column of the filtered table.
 - Athena does not run DDL on Iceberg tables registered with Lake Formation, so the schema should be complete before the table is registered.
 - Fields missing from the source after October 2025 (`pull_request.user`, `pull_request.created_at`) are not used; `actor.login` and `created_at` are (ADR-0002).
 
@@ -73,7 +73,7 @@ The decision has two parts: what a row holds, and how the rows are laid out.
 
 Three further choices:
 
-- **The row-filter key.** Copying the organisation or `vendor_owned` from `repos.csv` into the fact table lets Lake Formation filter rows on it. Leaving it out keeps the fact table free of reference data, but then ADR-0007 has to filter a different table.
+- **The row-filter key.** Copying the organisation or `vendor_owned` from `repos.csv` into the fact table lets Lake Formation filter rows on it. Leaving it out keeps the fact table free of reference data, but then ADR-0008 has to filter a different table.
 - **The raw `payload` as a JSON string.** It would make the table a replacement for the raw layer. It also contains user names (for example `pull_request.user.login` until October 2025), so hiding `actor_login` alone would no longer hide user names. Its size for the selected events has not been measured.
 - **`actor_id` in clear or masked.** `actor_id` identifies a user as well as `actor_login` does, because the GitHub API resolves it to a login. Lake Formation can hide a column but cannot mask it, so masking has to happen when the Glue job writes. A plain SHA-256 hash does not protect it: user IDs are sequential integers below a few hundred million, so hashing every possible ID and matching the results takes minutes on a laptop. A keyed hash (HMAC-SHA256 with a secret key) cannot be reversed without the key and still gives the same value for the same user, so distinct counts stay correct.
 
@@ -117,7 +117,7 @@ Iceberg partitions are defined by transforms on columns (for example `month(crea
 
 **Partitioning: `month(created_at)` and `bucket(4, repo_id)` (option D with month).** The table could do without partitions at this size. This layout is chosen to show Iceberg's hidden partitioning with two transforms. `bucket` limits the number of partitions to 4 per month instead of one per repository. It does not solve the small-file problem by itself: files written by each commit still accumulate, and compaction is what reduces them. Identity partitioning on `repo_id` was rejected because it gives 32 very uneven partitions per month and a new partition for every added repository.
 
-Left open: the row-filter key itself and the column filter are decided in ADR-0007. Which payload fields may become columns later is not decided.
+Left open: the row-filter key itself and the column filter are decided in ADR-0008. Which payload fields may become columns later is not decided.
 
 ## Consequences
 
@@ -152,7 +152,7 @@ Turned into checklist items on #9:
 - Compact after the backfill (Athena `OPTIMIZE ... REWRITE DATA USING BIN_PACK` or Glue's automatic compaction) and record the file count before and after. Done on 2026-12-01 with Athena: 60 files became 48 ([ADR-0006](0006-loading-job.md)).
 - Expiring old snapshots (`VACUUM`) removes the versions that time travel reads, so the retention period has to keep at least one earlier version for the time-travel query. Done on 2026-12-02: three days and at least two snapshots ([ADR-0006](0006-loading-job.md)).
 
-For ADR-0007:
+For ADR-0008:
 
 - Use `repo_owner` as the row-filter key, or decide another key before the table is registered.
 - The restricted role's column filter excludes `actor_login` and keeps `actor_key` and `is_bot`; the demonstration runs the contributor query with both roles and compares the results.

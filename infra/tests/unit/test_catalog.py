@@ -33,11 +33,14 @@ def _template() -> Template:
     return Template.from_stack(stack)
 
 
-def _iceberg_input(template: Template) -> dict:
-    tables = template.find_resources("AWS::Glue::Table")
+def _events_table(template: Template) -> dict:
+    tables = template.find_resources("AWS::Glue::Table", {"Properties": {"Name": EVENTS_TABLE_NAME}})
     assert len(tables) == 1
-    properties = next(iter(tables.values()))["Properties"]
-    assert properties["Name"] == EVENTS_TABLE_NAME
+    return next(iter(tables.values()))
+
+
+def _iceberg_input(template: Template) -> dict:
+    properties = _events_table(template)["Properties"]
     assert properties["DatabaseName"] == DATABASE_NAME
     return properties["OpenTableFormatInput"]["IcebergInput"]
 
@@ -106,5 +109,4 @@ def test_table_lives_outside_the_raw_prefix():
 def test_table_depends_on_the_database():
     template = _template()
     database_id = next(iter(template.find_resources("AWS::Glue::Database")))
-    table = next(iter(template.find_resources("AWS::Glue::Table").values()))
-    assert database_id in table["DependsOn"]
+    assert database_id in _events_table(template)["DependsOn"]
