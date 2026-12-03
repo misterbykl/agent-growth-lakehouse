@@ -6,6 +6,7 @@ from aws_cdk import (
 from constructs import Construct
 
 from infra.catalog import Catalog
+from infra.coverage import Coverage
 from infra.downloader import Downloader
 from infra.loader import Loader
 from infra.pseudonymisation import Pseudonymisation
@@ -34,6 +35,7 @@ class LakehouseStack(Stack):
         self.downloader = Downloader(self, "Downloader", bucket=self.lake_bucket, raw_prefix=RAW_PREFIX)
         self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
         self.catalog = Catalog(self, "Catalog", bucket=self.lake_bucket)
+        self.coverage = Coverage(self, "Coverage", bucket=self.lake_bucket, database=self.catalog.database)
         self.pseudonymisation = Pseudonymisation(self, "Pseudonymisation")
         self.loader = Loader(
             self,
