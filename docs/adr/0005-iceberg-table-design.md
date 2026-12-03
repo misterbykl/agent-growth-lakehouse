@@ -1,7 +1,7 @@
 # ADR-0005: Iceberg table design
 
 - Status: Accepted
-- Date: 2026-11-26
+- Date: 2026-11-26, revised 2026-12-03 (dimensions)
 
 ## Context
 
@@ -160,3 +160,29 @@ For ADR-0008:
 For #18:
 
 - The 10 GB scan limit is far above the table size; it stays because a one-day raw check scans about 0.9 GB.
+
+## Revision 2026-12-03: dimensions
+
+The decision above covers the fact table. The analysis (#11) also needs the two dimensions of the model: the repositories, with `category`, `vendor_owned` and `cohort`, and the months of the window.
+
+### Options for the repository dimension
+
+- **A. An external table over `reference/repos.csv`, the file copied to the bucket by hand.** The same pattern as the API counts ([ADR-0007](0007-source-coverage-table.md)); no new resource besides the table. The copy can be forgotten after the file changes.
+- **B. The same table, the file copied by a CDK `BucketDeployment`.** The file and the table never differ, but it adds a Lambda function and one more log group that `cdk destroy` leaves behind.
+- **C. A view with the 32 rows written as `VALUES`.** Nothing to upload, but the list then exists twice and the copies can drift, which [ADR-0003](0003-repository-identity.md) avoids.
+
+### Decision
+
+Option A. `repos` is an external table created by the stack, read from `reference/repos/`. The risk of a stale copy is covered by a check in `sql/analysis.sql`: 32 rows, 32 distinct IDs, and no event of a repository the dimension does not know.
+
+The date dimension is a view, `months`: twelve rows produced by `sequence` and `UNNEST`, with no data in S3. A second view, `star_share`, holds the star share per repository and month of the main cohort, because the ranking reads it.
+
+The dimensions are what makes the result complete: the queries start from `repos CROSS JOIN months` and join the counts to it, so a repository and month without any event is a row with zero and not a missing row. Measured on 2026-12-03: 370 rows without the grid, 372 with it.
+
+### Consequences
+
+- Correctness: a CSV table is read by position. A unit test compares the table's columns with the header of `repos.csv`, and another fails if the file gets a quoted field or an extra comma.
+- Correctness: the Glue job reads its own copy of `repos.csv`, uploaded as a CDK asset on deploy. The two copies are the same file in the repository but reach S3 by different paths; the check above compares their effect.
+- Lifecycle: the two views are created by statements in `sql/analysis.sql`, not by CloudFormation. Their definition is in the repository, but the stack does not know them. Follow-up: confirm at the final `cdk destroy` that they are removed with the database.
+- Dependencies: the statements in `sql/analysis.sql` have to run from top to bottom, because later ones read the views.
+- Dependencies: Lake Formation (ADR-0008) has `repos` and the two views to cover besides the tables.

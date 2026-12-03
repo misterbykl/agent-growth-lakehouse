@@ -11,6 +11,7 @@ from infra.downloader import Downloader
 from infra.loader import Loader
 from infra.pseudonymisation import Pseudonymisation
 from infra.query import QueryEngine
+from infra.reference import Reference
 
 # S3 key prefix of the raw layer. Lifecycle rules apply to this prefix only,
 # so processed (Iceberg) data in the same bucket is never expired.
@@ -36,6 +37,7 @@ class LakehouseStack(Stack):
         self.query_engine = QueryEngine(self, "QueryEngine", bucket=self.lake_bucket)
         self.catalog = Catalog(self, "Catalog", bucket=self.lake_bucket)
         self.coverage = Coverage(self, "Coverage", bucket=self.lake_bucket, database=self.catalog.database)
+        self.reference = Reference(self, "Reference", bucket=self.lake_bucket, database=self.catalog.database)
         self.pseudonymisation = Pseudonymisation(self, "Pseudonymisation")
         self.loader = Loader(
             self,
