@@ -163,4 +163,4 @@ Details of the merge:
 - Compare the row counts with an independent count for the whole window, not only for the sample day. Done on 2026-12-02 for opened pull requests: GH Archive holds 30,085 of the 265,706 that the GitHub API counts ([ADR-0007](0007-source-coverage-table.md)).
 - Read the budget again once the cost data for November is complete, and record the final amount (#8). Done on 2026-12-03: USD 2.23.
 - Run `VACUUM` again after 2026-12-04 and a later commit, and record whether the 24 replaced files are deleted (72 Parquet files now, 48 expected) (#9). Done on 2026-12-04: 48 files, 2 snapshots.
-- Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).
+- Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9). Done on 2026-12-04: nothing. After 8,760 loaded hours and the later runs, no log group with `aws-glue` in its name was left; the two log groups of the job are defined in the stack and went with it.

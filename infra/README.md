@@ -51,22 +51,45 @@ uv run --group spark jupyter lab # notebooks go in infra/notebooks/, which git i
 
 ## Full cleanup
 
-`cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19:
+`cdk destroy` removes every resource defined in the stack, including the lake bucket and its objects. It cannot remove what was created outside CloudFormation. Measured on 2026-11-19 and again at the final teardown on 2026-12-04, after the backfill, the Glue runs, the Athena queries and the Lake Formation set-up:
 
 | Left behind | Why | Cost |
 | --- | --- | --- |
 | Log group `/aws/lambda/AgentGrowthLakehouse-CustomS3AutoDeleteObjectsCust-*` | The Lambda that empties the bucket creates its log group when it runs, during `cdk destroy` itself, so CloudFormation never knows about it. | Near zero (a few bytes) |
-| Stack `CDKToolkit` | Created by `cdk bootstrap`, which is separate from this app. | Near zero |
+| Stack `CDKToolkit` | Created by `cdk bootstrap`, which is separate from this app. It carries the project tag, so its four parts (the stack, the asset bucket, the container repository and the version parameter) are what the tag search still returns. | Near zero |
+
+Not left behind, measured on 2026-12-04 with [`scripts/teardown_check.sh`](../scripts/teardown_check.sh):
+
+| Gone with the stack | Note |
+| --- | --- |
+| The lake bucket and every object | Raw files, the Iceberg tables, the reference files and the Athena results. |
+| The Glue database, its tables and the two views | The views were created with SQL, not by CloudFormation; they went with the database. |
+| The Glue job's log groups and the opt-in function's log group | They are defined in the stack. Log groups that a service creates by itself are not. |
+| The three Athena workgroups, with their query history | `RecursiveDeleteOption` is set. |
+| Every IAM role of the stack | |
+| The Lake Formation registration of `warehouse/` | 1 registered location before, 0 after. |
+| The two Lake Formation administrators the stack added | 2 before, 0 after: a `DataLakeSettings` resource with `MutationType: APPEND` takes out what it added. |
+| The HMAC key | 0 secrets, including those waiting for deletion. |
+
+Two things about Lake Formation could not be read directly. The working role is not a Lake Formation administrator, so `ListLakeFormationOptIns` is refused; the evidence for the opt-ins is that the stack's delete succeeded, and it fails when an opt-in cannot be deleted (see below). `ListPermissions` showed 2 entries to this role before and 2 after. Both are on a database, and the only database left is `default`: one for `IAM_ALLOWED_PRINCIPALS` and one for the IAM user who works in the account. Neither names a role of the stack, so no grant for a deleted role was visible. An administrator might see more.
+
+**The first `cdk destroy` failed.** CloudFormation deleted the two opt-ins at the same time, and Lake Formation refused one: "Updating opt-in failed due to concurrent modifications". The stack stopped in `DELETE_FAILED` with everything else still in place. A second `cdk destroy` deleted the remaining opt-in and then the rest. The opt-ins now depend on each other, so they are created and deleted one at a time; that change has not been through a deploy and a destroy yet. If it happens again, run `cdk destroy` again.
 
 Not left behind: the HMAC key in Secrets Manager. Secrets Manager normally keeps a deleted secret for a recovery window of 7 to 30 days, but CloudFormation deletes it without one. Measured on 2026-11-27 by removing the secret from the stack: `list-secrets --include-planned-deletion` no longer listed it right after the deploy. A new deploy creates a new key, so `actor_key` values change and the table has to be loaded again ([ADR-0005](../docs/adr/0005-iceberg-table-design.md)).
 
-After `cdk destroy`, delete the log group:
+After `cdk destroy`, delete the log group (done on 2026-12-04; the check after it listed no log group of the project):
 
 ```bash
 aws logs describe-log-groups --log-group-name-prefix /aws/lambda/AgentGrowthLakehouse- --query "logGroups[].logGroupName" --output text | tr "\t" "\n" | while IFS= read -r g; do [ -n "$g" ] && aws logs delete-log-group --log-group-name "$g" && echo "deleted $g"; done
 ```
 
-Then check that no tagged resources remain (log groups created at runtime are not tagged, which is why the step above is separate):
+Then list what is left. The script only reads; run it before `cdk destroy` too, to have something to compare with:
+
+```bash
+scripts/teardown_check.sh
+```
+
+Its tag search is this call (log groups created at runtime are not tagged, which is why the step above is separate):
 
 ```bash
 aws resourcegroupstaggingapi get-resources --tag-filters Key=project,Values=agent-growth-lakehouse --query "ResourceTagMappingList[].ResourceARN"
