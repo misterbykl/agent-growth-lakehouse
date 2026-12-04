@@ -71,13 +71,14 @@ Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). 
 - The replaced files stay in S3: 72 Parquet files, of which the table reads 48.
 - Time travel reads the earlier versions: 1,070,491 rows in 60 files just before compaction, and 889,681 rows on the evening of 2026-11-29, before the event identity fix was loaded.
 - `VACUUM` on 2026-12-02, with a snapshot age of three days and at least two snapshots kept, expired the two snapshots of 2026-11-28. 12 of 14 remain, the version before compaction can still be queried, and no data file was deleted: later snapshots use the files of the two expired ones.
+- `VACUUM` on 2026-12-04, after one more `OPTIMIZE` and one more load of two days that added no row, left 2 snapshots and 48 Parquet files in S3: the 24 replaced files are deleted. The table still has 1,070,491 rows. The versions before compaction can no longer be queried: the time-travel statements of `sql/maintenance.sql` now fail or return the current version.
 
 What we estimated but have not measured:
 
 - **The first estimate was wrong by a factor of three.** Scaling the sample day by size (0.089 ÷ 0.86 × 245 GiB) gave 25.5 DPU hours, about USD 7.4, and USD 9.3 for the whole backfill. The December run used 0.641 DPU hours where that estimate said 2.2. Most of the sample day's run was fixed work (starting Spark, the commit), and scaling by size multiplied that share as well.
 - **A rough split from the first two loads:** about 130 seconds of fixed time per run and about 1.2 executor seconds per file. It did not hold: parts 2 and 3 have the same number of files and took 371 and 319 seconds. The size of the files matters as well as their number.
 - **The full window.** Scaled from December by size, the estimate was 6 to 8 DPU hours, USD 1.8 to 2.2 for Glue. The four parts used 4.03. The later months are smaller than December: GH Archive collected fewer events ([ADR-0002](0002-data-source-and-validation.md)).
-- **The bill.** Storage, requests and the secret are still estimates: about USD 1.4 for seven days of raw storage and about USD 0.5 for the rest. With Glue at USD 2.11 the backfill is about USD 4, against a monthly budget of USD 10. Read on 2026-12-01, the budget for the project tag showed USD 2.22 for November, where the measured Glue runs come to about USD 2.16. That figure is a lower bound: cost data can arrive a day late, and the budget counts tagged resources only. Most of the raw storage (about USD 1.2) and the runs of 2026-12-01 fall into December.
+- **The bill.** Storage, requests and the secret are still estimates: about USD 1.4 for seven days of raw storage and about USD 0.5 for the rest. With Glue at USD 2.11 the backfill is about USD 4, against a monthly budget of USD 10. Read on 2026-12-01, the budget for the project tag showed USD 2.22 for November, where the measured Glue runs come to about USD 2.16. Read again on 2026-12-03, with the month's cost data complete, November is USD 2.23: the first reading was already complete. It counts tagged resources only. Most of the raw storage (about USD 1.2) and the runs of 2026-12-01 fall into December, which stood at USD 1.41 on 2026-12-03.
 
 ## Options
 
@@ -160,6 +161,6 @@ Details of the merge:
 ### Follow-ups
 
 - Compare the row counts with an independent count for the whole window, not only for the sample day. Done on 2026-12-02 for opened pull requests: GH Archive holds 30,085 of the 265,706 that the GitHub API counts ([ADR-0007](0007-source-coverage-table.md)).
-- Read the budget again once the cost data for November is complete, and record the final amount (#8).
-- Run `VACUUM` again after 2026-12-04 and a later commit, and record whether the 24 replaced files are deleted (72 Parquet files now, 48 expected) (#9).
+- Read the budget again once the cost data for November is complete, and record the final amount (#8). Done on 2026-12-03: USD 2.23.
+- Run `VACUUM` again after 2026-12-04 and a later commit, and record whether the 24 replaced files are deleted (72 Parquet files now, 48 expected) (#9). Done on 2026-12-04: 48 files, 2 snapshots.
 - Measure what a Glue run leaves behind after `cdk destroy` and add it to Full cleanup (#9).

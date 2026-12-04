@@ -56,6 +56,9 @@ FOR TIMESTAMP AS OF TIMESTAMP '2026-11-29 15:00:00 UTC';
 --    Run on 2026-12-02 07:37 UTC: the two snapshots of 2026-11-28 expired and 12 of 14 remain.
 --    No data file was deleted (still 72 Parquet files): later snapshots use the files that the
 --    two expired ones added.
+--    Run again on 2026-12-04: 2 snapshots remain and S3 holds 48 Parquet files, so the 24
+--    replaced files are deleted. The time-travel statements above no longer reach the versions
+--    they were written for.
 ALTER TABLE agent_growth_lakehouse.events SET TBLPROPERTIES (
   'vacuum_max_snapshot_age_seconds' = '259200', -- 3 days
   'vacuum_min_snapshots_to_keep' = '2'
