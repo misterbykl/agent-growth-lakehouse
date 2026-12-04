@@ -15,8 +15,15 @@ Each line is a repository's share of all stars that the 31 repositories of the m
 - The four coloured lines are the repositories with the highest share in any single month: `anomalyco/opencode` (54% in January 2026, 18,055 stars), `openai/codex` (25% in August 2026), `aaif-goose/goose` (14% in April 2026) and `google-gemini/gemini-cli` (12% in November 2025). The choice rewards a peak, not a steady share.
 - The peak of `openai/codex` is 104 stars: it falls in a shaded month.
 - The shaded months rest on few events: the cohort received 14,559 stars in November 2025 and 488 and 416 in July and August 2026. A large share in those months can be a handful of stars.
-- A 32nd repository, `openclaw/openclaw`, is kept out of the shares as a case study: in January 2026 it received 43,008 stars, more than the whole cohort (33,167).
 - Repository names are those of 2026-11-24. Repositories are matched by `repo.id`, so a rename does not split a series ([ADR-0003](docs/adr/0003-repository-identity.md)).
+
+![Stars per month: one repository against the 31 of the main cohort](docs/charts/case_study_openclaw.svg)
+
+A 32nd repository, `openclaw/openclaw`, is kept out of the shares as a case study. In January 2026 it received 43,008 stars, more than the whole cohort (33,167); inside the cohort it would have held more than half of every share for three months and flattened the other 31 lines. This chart shows counts, not shares, so it also shows the source's loss: both lines fall towards zero from May 2026, while the API's pull request counts for the same repositories rise.
+
+![Share of the main cohort's stars by category, per month](docs/charts/star_share_by_group.svg)
+
+The same shares, added up by category. The 10 coding agents hold between 48% and 74% of the cohort's stars in every month, the 16 frameworks between 18% and 42%, and the 5 general agents between 8% and 16%. The peak of January 2026 is one repository, `anomalyco/opencode`. The labels at the right give the share in October 2026. July and August 2026 rest on 488 and 416 stars, as above. The query also splits each category by who maintains the project; the chart leaves that out to keep three readable bands.
 
 The queries are in [`sql/analysis.sql`](sql/analysis.sql): star share, contributors with coverage, a breakdown by category and by who maintains the project, the case study, and a monthly ranking with the change in position.
 
@@ -30,6 +37,10 @@ The queries are in [`sql/analysis.sql`](sql/analysis.sql): star share, contribut
 - It never holds more than 37.4% in a month, and 0.6% in July and August 2026.
 - The fall is in the source, not in the activity: the API's counts rise over the same months.
 - Every repository is affected, from 7.7% to 26.5% over the whole window.
+
+![Share of opened pull requests that GH Archive holds, per repository](docs/charts/source_coverage_by_repository.svg)
+
+No repository is near 100% and none is near zero, so a renamed repository or a wrong ID does not explain the loss. The best covered repositories are small ones: `letta-ai/letta` has 22 of 83 pull requests.
 
 What follows from that: a trend in pull requests or contributors over time cannot be read from this data. Contributor counts are lower bounds. Coverage of pull requests is not coverage of stars, and star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators. Why coverage is this low from the first month is not known.
 
@@ -134,13 +145,47 @@ aws glue start-job-run --job-name <LoaderJobName> --arguments '{"--start":"2025-
 
 Then run the statements of [`sql/`](sql/) in Athena, workgroup `agent-growth-lakehouse`: `source_coverage.sql`, `analysis.sql`, `maintenance.sql` and `access_control.sql`.
 
+### Rebuild from nothing
+
+`cdk deploy` creates the infrastructure: the bucket, the empty tables, the job, the roles and the Lake Formation set-up. The data comes from the steps below, in this order. `<bucket>` is the stack's lake bucket.
+
+1. **Deploy** the stack ([`infra/README.md`](infra/README.md)).
+2. **Backfill** the window, `2025-11-01-0` to `2026-10-31-23`, with the seeder as above: 8,760 files, 237.7 GiB, a few hours.
+3. **Load** the window with the Glue job, in parts if wanted, within 7 days of the download: the raw files expire. The four parts of the first load used 4.03 DPU hours, about USD 1.17.
+4. **Copy the repository list** to the prefix of the `repos` table:
+
+   ```bash
+   aws s3 cp reference/repos.csv s3://<bucket>/reference/repos/repos.csv
+   ```
+
+5. **Fetch and copy the API counts.** The fetch takes about 47 minutes and skips files that exist in the git-ignored `data/github-api/`:
+
+   ```bash
+   python3 scripts/fetch_pr_counts.py
+   ```
+
+   ```bash
+   aws s3 sync data/github-api s3://<bucket>/reference/github-api/
+   ```
+
+6. **Fill the coverage table:** statement 2 of `sql/source_coverage.sql`.
+7. **Create the views:** statements 2 and 3 of `sql/analysis.sql`.
+8. **Set the snapshot retention** and compact: `sql/maintenance.sql`.
+
+What a rebuild does not bring back:
+
+- `actor_key` values. A deploy creates a new HMAC key, so the same user gets a different key. Counts of contributors are not affected.
+- The API counts of 2026-12-02, unless `data/github-api/` still exists locally: a new fetch counts the pull requests that exist on that day.
+- The snapshot history of the table.
+- The names of the two restricted roles, which carry a generated suffix.
+
 ### Redraw the charts
 
 ```bash
 python3 scripts/make_charts.py
 ```
 
-The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), which hold counts per repository and month and no user.
+The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), downloaded from Athena on 2026-12-04. They hold counts per repository and month and no user. The results of the contributor query and of the ranking are kept there too, without a chart: at this coverage a contributor trend would show the source's loss, not the activity.
 
 ## Repository layout
 

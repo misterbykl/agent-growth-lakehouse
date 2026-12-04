@@ -23,6 +23,9 @@ TEXT_SECONDARY = "#52514e"
 GRID = "#e4e3df"
 CONTEXT = "#c9c8c2"  # the repositories that are not highlighted
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
+# A fifth colour, for the stacked chart only: its segments are labelled, so the weaker contrast
+# of this pink on the surface is not the only way to tell it apart.
+STACK = [*SERIES, "#e87ba4"]
 
 WIDTH, HEIGHT = 860, 440
 LEFT, RIGHT, TOP, BOTTOM = 56, 210, 56, 44
@@ -85,6 +88,8 @@ class Plot:
     def __init__(self, months: list[str], y_max: float, title: str, subtitle: str) -> None:
         self.months = months
         self.y_max = y_max
+        # Space left free at both ends of the x axis; bars need half their width there.
+        self.pad = 0.0
         self.parts: list[str] = [
             f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" '
             f'width="{WIDTH}" height="{HEIGHT}" role="img" aria-label="{title}">',
@@ -94,13 +99,13 @@ class Plot:
         ]
 
     def x(self, month: str) -> float:
-        step = (WIDTH - LEFT - RIGHT) / (len(self.months) - 1)
-        return LEFT + self.months.index(month) * step
+        step = (WIDTH - LEFT - RIGHT - 2 * self.pad) / (len(self.months) - 1)
+        return LEFT + self.pad + self.months.index(month) * step
 
     def y(self, value: float) -> float:
         return HEIGHT - BOTTOM - value / self.y_max * (HEIGHT - TOP - BOTTOM)
 
-    def axes(self, y_ticks: list[float]) -> None:
+    def axes(self, y_ticks: list[float], fmt: str = ".0%") -> None:
         for tick in y_ticks:
             y = self.y(tick)
             self.parts.append(
@@ -108,7 +113,7 @@ class Plot:
             )
             self.parts.append(
                 f'<text x="{LEFT - 8}" y="{y + 4:.1f}" {FONT} font-size="11" text-anchor="end" '
-                f'fill="{TEXT_SECONDARY}">{tick:.0%}</text>'
+                f'fill="{TEXT_SECONDARY}">{format(tick, fmt)}</text>'
             )
         for index, month in enumerate(self.months):
             # Every second month is labelled; the year is shown where it starts.
@@ -212,9 +217,156 @@ def coverage_chart(rows: list[dict]) -> Plot:
     return plot
 
 
+def case_study_chart(case: list[dict], cohort: list[dict]) -> Plot:
+    months = [row["month"] for row in case]
+    openclaw = {row["month"]: int(row["stars"]) for row in case}
+    main_cohort = {month: 0 for month in months}
+    for row in cohort:
+        main_cohort[row["month"]] += row["stars"]
+
+    plot = Plot(
+        months,
+        50_000,
+        "Stars per month: one repository against the 31 of the main cohort",
+        "GH Archive, counts as recorded. openclaw/openclaw is kept out of the shares.",
+    )
+    plot.axes([0, 10_000, 20_000, 30_000, 40_000, 50_000], ",.0f")
+    plot.line(main_cohort, SERIES[0], 2)
+    plot.line(openclaw, SERIES[1], 2)
+    peak = max(months, key=lambda month: openclaw[month])
+    for values, colour in ((main_cohort, SERIES[0]), (openclaw, SERIES[1])):
+        plot.dot(plot.x(peak), plot.y(values[peak]), colour)
+    plot.text(plot.x(peak) + 10, plot.y(openclaw[peak]) - 6, f"{openclaw[peak]:,}")
+    plot.text(plot.x(peak) + 10, plot.y(main_cohort[peak]) + 16, f"{main_cohort[peak]:,}")
+    last = months[-1]
+    ends = sorted(
+        [
+            (plot.y(main_cohort[last]), "main cohort", main_cohort[last], SERIES[0]),
+            (plot.y(openclaw[last]), "openclaw", openclaw[last], SERIES[1]),
+        ]
+    )
+    for (line_y, name, value, colour), label_y in zip(ends, spread([end[0] for end in ends], 16)):
+        plot.dot(plot.x(last), line_y, colour)
+        plot.text(plot.x(last) + 12, label_y + 4, f"{name}  {value:,}")
+    return plot
+
+
+def breakdown_group(category: str, vendor_owned: bool) -> str:
+    """The group a repository belongs to in the stacked chart, as the label the chart shows.
+
+    `category` is `framework`, `coding_agent` or `general_agent`; `vendor_owned` says whether a
+    model vendor or cloud vendor maintains the project. The data has five combinations (no
+    general agent is vendor owned). The chart can show at most five groups.
+
+    The chart groups by category alone: three bands stay readable in a stack, and the growth
+    chart and the access-control example already cover the vendor question.
+    """
+    labels = {
+        "framework": "Frameworks",
+        "coding_agent": "Coding agents",
+        "general_agent": "General agents",
+    }
+    if category not in labels:
+        raise ValueError(f"unknown category: {category!r}")
+    return labels[category]
+
+
+def breakdown_chart(rows: list[dict]) -> Plot:
+    months = sorted({row["month"] for row in rows})
+    shares: dict[str, dict[str, float]] = {}
+    for row in rows:
+        group = breakdown_group(row["category"], row["vendor_owned"] == "true")
+        by_month = shares.setdefault(group, {month: 0.0 for month in months})
+        by_month[row["month"]] += float(row["star_share"])
+    if not 1 <= len(shares) <= len(STACK):
+        raise ValueError(f"between 1 and {len(STACK)} groups, not {len(shares)}: {sorted(shares)}")
+
+    # Largest group at the bottom, by its share over the whole window. The order and the colour
+    # of a group are the same in every month.
+    groups = sorted(shares, key=lambda group: sum(shares[group].values()), reverse=True)
+    plot = Plot(
+        months,
+        1.0,
+        "Share of the main cohort's stars by group",
+        "GH Archive, November 2025 to October 2026. Each bar is one month and adds up to 100%.",
+    )
+    bar = 30
+    plot.pad = bar / 2 + 6
+    plot.axes([0, 0.25, 0.5, 0.75, 1.0])
+    label_at: dict[str, float] = {}
+    for month in months:
+        base = 0.0
+        for group, colour in zip(groups, STACK):
+            share = shares[group][month]
+            top, bottom = plot.y(base + share), plot.y(base)
+            # A 2px gap in the surface colour separates neighbouring segments.
+            if bottom - top > 2:
+                plot.parts.append(
+                    f'<rect x="{plot.x(month) - bar / 2:.1f}" y="{top + 1:.1f}" width="{bar}" '
+                    f'height="{bottom - top - 2:.1f}" fill="{colour}"/>'
+                )
+            if month == months[-1]:
+                label_at[group] = (top + bottom) / 2
+            base += share
+    last = months[-1]
+    ordered = sorted(groups, key=lambda group: label_at[group])
+    for group, label_y in zip(ordered, spread([label_at[group] for group in ordered], 16)):
+        plot.text(plot.x(last) + bar / 2 + 10, label_y + 4, f"{group}  {shares[group][last]:.0%}")
+    return plot
+
+
+def repository_coverage_chart(rows: list[dict]) -> str:
+    """Ranked horizontal bars: one per repository, the best covered first."""
+    rows = sorted(rows, key=lambda row: float(row["coverage"]), reverse=True)
+    row_height, top, left, right = 18, 56, 250, 70
+    bottom = top + row_height * len(rows)
+    height = bottom + 40
+    scale = (WIDTH - left - right) / 0.4
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" '
+        f'height="{height}" role="img" aria-label="Pull request coverage per repository">',
+        f'<rect width="{WIDTH}" height="{height}" fill="{SURFACE}"/>',
+        f'<text x="24" y="24" {FONT} font-size="15" font-weight="600" fill="{TEXT}">'
+        "Share of opened pull requests that GH Archive holds, per repository</text>",
+        f'<text x="24" y="42" {FONT} font-size="12" fill="{TEXT_SECONDARY}">'
+        "Whole window, November 2025 to October 2026. No repository is near 100%, and none is near zero.</text>",
+    ]
+    for tick in (0, 0.1, 0.2, 0.3, 0.4):
+        x = left + tick * scale
+        parts.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{top}" y2="{bottom}" stroke="{GRID}" stroke-width="1"/>')
+        parts.append(
+            f'<text x="{x:.1f}" y="{bottom + 16}" {FONT} font-size="11" text-anchor="middle" '
+            f'fill="{TEXT_SECONDARY}">{tick:.0%}</text>'
+        )
+    for index, row in enumerate(rows):
+        y = top + index * row_height
+        coverage = float(row["coverage"])
+        parts.append(
+            f'<text x="{left - 8}" y="{y + 13}" {FONT} font-size="11" text-anchor="end" fill="{TEXT}">{row["full_name"]}</text>'
+        )
+        parts.append(
+            f'<rect x="{left}" y="{y + 3}" width="{coverage * scale:.1f}" height="{row_height - 6}" rx="2" fill="{SERIES[0]}"/>'
+        )
+        parts.append(
+            f'<text x="{left + coverage * scale + 6:.1f}" y="{y + 13}" {FONT} font-size="11" '
+            f'fill="{TEXT_SECONDARY}">{coverage:.1%}</text>'
+        )
+    return "\n".join([*parts, "</svg>"]) + "\n"
+
+
+def read_csv(name: str) -> list[dict]:
+    with (DATA / name).open() as file:
+        return list(csv.DictReader(file))
+
+
 def main() -> None:
     coverage_chart(read_coverage()).save(OUT / "source_coverage.svg")
     growth_chart(read_star_share()).save(OUT / "star_share.svg")
+    case_study_chart(read_csv("case_study_openclaw.csv"), read_star_share()).save(OUT / "case_study_openclaw.svg")
+    (OUT / "source_coverage_by_repository.svg").write_text(
+        repository_coverage_chart(read_csv("source_coverage_by_repository.csv"))
+    )
+    breakdown_chart(read_csv("star_share_by_category.csv")).save(OUT / "star_share_by_group.svg")
 
 
 if __name__ == "__main__":
