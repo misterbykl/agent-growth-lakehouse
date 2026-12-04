@@ -20,9 +20,14 @@ def _template() -> Template:
 
 
 def _workgroup(template: Template) -> dict:
-    workgroups = template.find_resources("AWS::Athena::WorkGroup")
+    # The stack has more workgroups (ADR-0008); this file tests the unrestricted one.
+    workgroups = [
+        workgroup["Properties"]
+        for workgroup in template.find_resources("AWS::Athena::WorkGroup").values()
+        if workgroup["Properties"]["Name"] == "agent-growth-lakehouse"
+    ]
     assert len(workgroups) == 1
-    return next(iter(workgroups.values()))["Properties"]
+    return workgroups[0]
 
 
 def test_workgroup_enforces_its_configuration():

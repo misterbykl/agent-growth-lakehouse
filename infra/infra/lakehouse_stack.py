@@ -8,6 +8,7 @@ from constructs import Construct
 from infra.catalog import Catalog
 from infra.coverage import Coverage
 from infra.downloader import Downloader
+from infra.governance import Governance
 from infra.loader import Loader
 from infra.pseudonymisation import Pseudonymisation
 from infra.query import QueryEngine
@@ -45,4 +46,11 @@ class LakehouseStack(Stack):
             bucket=self.lake_bucket,
             raw_prefix=RAW_PREFIX,
             hmac_key=self.pseudonymisation.hmac_key,
+        )
+        self.governance = Governance(
+            self,
+            "Governance",
+            bucket=self.lake_bucket,
+            database=self.catalog.database,
+            events_table=self.catalog.events_table,
         )
