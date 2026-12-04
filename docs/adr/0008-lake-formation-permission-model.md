@@ -145,4 +145,9 @@ Deployed on 2026-12-04 in one `cdk deploy` of about a minute, with only addition
 
 - Done on 2026-12-04: registration, roles, filters, grants, opt-ins and the demonstration (see above).
 - README: the two result tables of the demonstration, and the statement that Lake Formation restricts two roles and not the whole lake.
-- Final teardown: confirm that `cdk destroy` removes the registration, the opt-ins and the custom resource's log group, and that no Lake Formation grant for a deleted role remains.
+- Final teardown: confirm that `cdk destroy` removes the registration, the opt-ins and the custom resource's log group, and that no Lake Formation grant for a deleted role remains. Done on 2026-12-04:
+  - The first `cdk destroy` failed. The two opt-ins were deleted at the same time and Lake Formation refused one with "Updating opt-in failed due to concurrent modifications". A second `cdk destroy` finished. The opt-ins now depend on each other and run one at a time; this change is not yet tested in a deployment.
+  - Registered locations went from 1 to 0, administrators from 2 to 0. `APPEND` takes out on delete what it added.
+  - The custom resource's log group is gone.
+  - The opt-ins could not be listed: the working role is not a Lake Formation administrator. The evidence is indirect: the delete of the stack succeeds only if both `DeleteLakeFormationOptIn` calls do.
+  - `ListPermissions` showed 2 entries to the working role before and 2 after. Both are on a database, and the only database left is `default`: one for `IAM_ALLOWED_PRINCIPALS`, one for the IAM user who works in the account. No grant for a deleted role was visible; an administrator might see more.

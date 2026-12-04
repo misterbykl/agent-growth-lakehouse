@@ -183,6 +183,6 @@ The dimensions are what makes the result complete: the queries start from `repos
 
 - Correctness: a CSV table is read by position. A unit test compares the table's columns with the header of `repos.csv`, and another fails if the file gets a quoted field or an extra comma.
 - Correctness: the Glue job reads its own copy of `repos.csv`, uploaded as a CDK asset on deploy. The two copies are the same file in the repository but reach S3 by different paths; the check above compares their effect.
-- Lifecycle: the two views are created by statements in `sql/analysis.sql`, not by CloudFormation. Their definition is in the repository, but the stack does not know them. Follow-up: confirm at the final `cdk destroy` that they are removed with the database.
+- Lifecycle: the two views are created by statements in `sql/analysis.sql`, not by CloudFormation. Their definition is in the repository, but the stack does not know them. Follow-up: confirm at the final `cdk destroy` that they are removed with the database. Confirmed on 2026-12-04: the only Glue database left was `default`.
 - Dependencies: the statements in `sql/analysis.sql` have to run from top to bottom, because later ones read the views.
 - Dependencies: Lake Formation (ADR-0008) has `repos` and the two views to cover besides the tables.

@@ -235,6 +235,13 @@ def test_every_opt_in_is_undone_on_delete():
         assert EVENTS_TABLE_NAME in json.dumps(properties["Create"])
 
 
+def test_opt_ins_are_created_and_deleted_one_at_a_time():
+    # Lake Formation refuses concurrent changes to the opt-ins of one table (cdk destroy, 2026-12-04).
+    opt_ins = _template().find_resources("Custom::AWS")
+    chained = [o for o in opt_ins.values() if set(o.get("DependsOn", [])) & set(opt_ins)]
+    assert len(chained) == len(opt_ins) - 1
+
+
 def test_opt_in_log_group_is_removed_with_the_stack():
     log_groups = _template().find_resources("AWS::Logs::LogGroup")
     opt_in_logs = [group for logical_id, group in log_groups.items() if "OptInLogs" in logical_id]

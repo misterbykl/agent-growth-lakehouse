@@ -177,6 +177,7 @@ class Governance(Construct):
         # --- Roles, workgroups, grants, opt-ins ---------------------------------------------
         self.roles: dict[str, iam.Role] = {}
         self.workgroups: dict[str, athena.CfnWorkGroup] = {}
+        previous_opt_in: cr.AwsCustomResource | None = None
         for name, data_filter in ((ORGANISATION_ROLE, organisation_filter), (NO_USER_NAME_ROLE, no_user_name_filter)):
             role, workgroup = self._restricted_reader(name, bucket=bucket, database=database)
             self.roles[name] = role
@@ -205,6 +206,12 @@ class Governance(Construct):
             opt_in = self._opt_in(name, role)
             opt_in.node.add_dependency(grant)
             opt_in.node.add_dependency(self.settings)
+            # One opt-in at a time. Lake Formation refuses two changes to the opt-ins of one
+            # table at the same moment: on 2026-12-04 `cdk destroy` deleted both in parallel
+            # and one failed with "concurrent modifications".
+            if previous_opt_in is not None:
+                opt_in.node.add_dependency(previous_opt_in)
+            previous_opt_in = opt_in
 
             # The name, not the ARN: an ARN carries the account ID into every deploy log.
             CfnOutput(self, f"{_pascal(name)}RoleName", value=role.role_name)
