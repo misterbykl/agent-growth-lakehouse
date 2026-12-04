@@ -118,7 +118,7 @@ Deployed on 2026-12-04 in one `cdk deploy` of about a minute, with only addition
 - **The row filter works:** the organisation role gets exactly the seven owners of the filter. The no-user-name role gets all 30 owners, and its total is the row count of the table.
 - **The column filter works**, and Athena does not say whether the column is missing or forbidden.
 - **The deploy role as administrator was enough.** `AWS::LakeFormation::DataLakeSettings` with `MutationType: APPEND` made the CloudFormation execution role and the opt-in function's role administrators; filters, grants and opt-ins were created in the same deployment.
-- **Access through IAM is unchanged.** After the registration, the unrestricted user ran `SELECT count(*)` and `OPTIMIZE ... REWRITE DATA USING BIN_PACK` on `events` in the original workgroup; both succeeded. The Glue job was not run again.
+- **Access through IAM is unchanged.** After the registration, the unrestricted user ran `SELECT count(*)` and `OPTIMIZE ... REWRITE DATA USING BIN_PACK` on `events` in the original workgroup; both succeeded. The Glue job loaded the window 2026-10-29 to 2026-10-30 again and succeeded in 121 seconds, with its role and script unchanged: it still writes to the registered location through IAM.
 - **Metadata tables:** `events$snapshots` fails for the organisation role with `TABLE_NOT_FOUND`, as documented.
 - **The view:** `star_share` fails for the organisation role with `PERMISSION_DENIED` on `s3:ListBucket`. The query was planned and stopped at S3, which fits the external table `repos` under the view: its location is not registered, so IAM decides, and the role has no S3 permission there. It does not show what a view over `events` alone would return; that is still untested.
 
@@ -138,12 +138,11 @@ Deployed on 2026-12-04 in one `cdk deploy` of about a minute, with only addition
 - Lifecycle: after registration, creating a table under `warehouse/` needs the data location permission. A later deploy that adds an Iceberg table can fail on it.
 - Correctness: only `events` is governed for the two roles. They get no access to `source_coverage`, `repos`, `github_pr_counts` or the views, so they cannot run the analysis.
 - Observability: a filtered role cannot read the metadata tables or `$path`, so maintenance checks cannot be run with these roles.
-- Correctness: of the documented behaviour above, only the row filter, the column filter and the metadata tables were tested. The Glue job modes and the view over a filtered table were not.
+- Correctness: of the documented behaviour above, only the row filter, the column filter and the metadata tables were tested. The Glue job's Lake Formation modes and the view over a filtered table were not.
 - Permissions: the roles' IAM policy allows `glue:GetTable` on every table of the database, and tables outside `warehouse/` are not governed. The roles can read the definitions of those tables and of the views; only the missing S3 permission keeps them from the data.
 
 ### Follow-ups
 
 - Done on 2026-12-04: registration, roles, filters, grants, opt-ins and the demonstration (see above).
 - README: the two result tables of the demonstration, and the statement that Lake Formation restricts two roles and not the whole lake.
-- Not done: a run of the Glue job after the registration. The raw files expire about 2026-12-06, so a later run has nothing to load.
 - Final teardown: confirm that `cdk destroy` removes the registration, the opt-ins and the custom resource's log group, and that no Lake Formation grant for a deleted role remains.
