@@ -10,7 +10,7 @@ This is not a production system. Iceberg and the star schema were not used in pr
 
 ## Question
 
-The project answers one question: how did 15–20 selected AI agent repositories grow over the last 12 months? Using stars as share-of-set and PR coverage as the measured quality signal. **The first two metrics compare repositories while third one demonstrates reliability**.
+The project answers one question: how did 32 selected AI agent repositories grow over the last 12 months? Using stars as share-of-set and PR coverage as the measured quality signal. **The first two metrics compare repositories while third one demonstrates reliability**.
 
 - Star share: Stars metric shows the visibility by their share of all stars the set received each month.
 - Contributors: Number of contributors shows the activity of repository by using the distinct PR authors.
@@ -35,7 +35,7 @@ Stretch goals, if the core is done: Iceberg time travel queries, and incremental
 
 ## Repositories
 
-15–20 AI agent frameworks and products, matched by `repo.id` rather than by name. The final list is pending.
+32 AI agent frameworks and products, matched by `repo.id` rather than by name. The list is [`reference/repos.csv`](../reference/repos.csv), frozen on 2026-11-24: 31 repositories form the main cohort and one, `openclaw/openclaw`, is a case study that is kept out of the shares ([ADR-0003](adr/0003-repository-identity.md)).
 
 ## Constraints
 
