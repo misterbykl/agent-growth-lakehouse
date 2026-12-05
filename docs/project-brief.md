@@ -18,10 +18,6 @@ The project answers one question: how did 32 selected AI agent repositories grow
 
   Coverage also appears to differ by event type, so pull request coverage is not proof of star coverage. Star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators.
 
-## Audience
-
-Recruiters and technical interviewers who want to see how a data engineer reasons about sources, cost and trade-offs, not only which services were used.
-
 ## Scope
 
 1. **Ingestion:** hourly [GH Archive](https://www.gharchive.org/) files for the last 12 months land in the S3 raw layer ([ADR-0001](adr/0001-ingestion.md)).
