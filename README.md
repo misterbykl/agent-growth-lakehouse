@@ -4,6 +4,8 @@ How 31 open-source AI agent projects grew over twelve months, built as a small e
 
 This is a portfolio and learning project, not a production system. It claims only what it measures, and it says where the data is too thin to carry a conclusion. Scope and the definition of done are in the [project brief](docs/project-brief.md).
 
+**State.** The stack ran from November 2026 and was removed with `cdk destroy` on 2026-12-04. Nothing of it is deployed. The numbers below are measurements from that period; the query results behind the charts are stored in [`docs/charts/results`](docs/charts/results).
+
 ## What it shows
 
 ### Growth
@@ -187,12 +189,34 @@ python3 scripts/make_charts.py
 
 The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), downloaded from Athena on 2026-12-04. They hold counts per repository and month and no user. The results of the contributor query and of the ranking are kept there too, without a chart: at this coverage a contributor trend would show the source's loss, not the activity.
 
+## Limits and future work
+
+What the project did not do or did not measure. Each line is a place to continue.
+
+**The data**
+
+- Why GH Archive holds so little of the activity, from the first month on, is not known.
+- Star coverage cannot be measured, so the growth chart rests on the assumption that the loss is even across repositories.
+
+**Access control**
+
+- A view over `events` was not tested with a restricted role, nor were the Lake Formation modes of the Glue job.
+- Lake Formation restricts two roles. Everyone else still reads the table through IAM and S3.
+- The opt-ins of the two roles could not be listed, because the working role is not a Lake Formation administrator.
+
+**Deploy and teardown**
+
+- The first `cdk destroy` failed on the concurrent delete of the two opt-ins. They now run one at a time; that change has not been through a deploy and a destroy.
+- The stack was deployed to an account that was already in use, not to a clean one.
+- Removing the bootstrap stack `CDKToolkit` was not tested.
+- The unit tests of the stack are run locally (`uv run pytest tests/unit` in `infra/`), not in CI. CI runs the repository ID check and the script tests.
+
 ## Repository layout
 
 | Path | Content |
 | --- | --- |
 | `infra/` | The CDK app, the Lambda functions, the Glue script and their tests |
 | `sql/` | Athena statements, each with its expected and measured result |
-| `scripts/` | Local scripts: repository ID check, API counts, charts, a query runner |
+| `scripts/` | Local scripts: repository ID check, API counts, charts, a query runner, the teardown check |
 | `reference/` | The list of the 32 repositories |
 | `docs/` | The brief, the ADRs and the charts |
