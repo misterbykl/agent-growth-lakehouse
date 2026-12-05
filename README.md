@@ -6,7 +6,7 @@ This is a portfolio and learning project, not a production system. It claims onl
 
 **Three findings**
 
-1. **The source loses most of the activity.** GH Archive holds 30,085 of the 265,706 pull requests that were opened: 11.3% over the year, and 0.6% in July and August 2026. [More](#how-complete-the-source-is)
+1. **The source loses most of the activity.** GH Archive holds 30,085 of the 265,706 pull requests that were opened: 11.3% over the year, and 0.6% in July and August 2026. This is not a discovery: the loss is reported in GH Archive's own tracker ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326)). What this project adds is a measurement of it, for 32 repositories, against the GitHub API. [More](#how-complete-the-source-is)
 2. **One repository outgrew all the others together.** `openclaw/openclaw` received 43,008 stars in January 2026; the 31 repositories of the main cohort received 33,167. [More](#growth)
 3. **Coding agents take most of the stars.** They are 10 of the 31 repositories and hold between 48% and 74% of the cohort's stars in every month. [More](#growth)
 
@@ -52,7 +52,19 @@ The queries are in [`sql/analysis.sql`](sql/analysis.sql): star share, contribut
 
 No repository is near 100% and none is near zero, so a renamed repository or a wrong ID does not explain the loss. The best covered repositories are small ones: `letta-ai/letta` has 22 of 83 pull requests.
 
-What follows from that: a trend in pull requests or contributors over time cannot be read from this data. Contributor counts are lower bounds. Coverage of pull requests is not coverage of stars, and star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators. Why coverage is this low from the first month is not known.
+What follows from that: a trend in pull requests or contributors over time cannot be read from this data. Contributor counts are lower bounds. Coverage of pull requests is not coverage of stars, and star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators.
+
+**The loss is a reported problem of the source.** It was found after the measurement, on 2026-12-05, in GH Archive's issue tracker:
+
+- [Issue 310](https://github.com/igrigorik/gharchive.org/issues/310), July 2025: events drop sharply after 2025-05-23.
+- [Issue 320](https://github.com/igrigorik/gharchive.org/issues/320), May 2026: fewer and fewer star events are captured since June 2025.
+- [Issue 326](https://github.com/igrigorik/gharchive.org/issues/326), October 2026: the hourly files hold about 3,000 events since 2026-10-27, where 60,000 to 170,000 are normal. In its comments the reporter, who works on CNCF DevStats, counts pull request events in sampled hours: 10,632 in January 2026, 2,986 in early March, 108 in August.
+
+That is consistent with the table here: 34.0% in January, 18.9% in March, 0.6% in August. It is not a confirmation. Those counts are for all of GitHub in single sampled hours; this project counts opened pull requests of 32 repositories over whole months.
+
+The reporter's explanation is that the collector reads only the first page of 100 events on each poll since a change of 2025-05-24, and so misses what does not fit on it. The maintainers have not answered in the issue, and this project did not test the explanation: the cause is reported, not confirmed.
+
+The same reports say that star events are lost as well: 3,838 in a sampled hour early in 2026, 25 in August. The growth chart above uses star events. A share stays right only if the loss is even across repositories, and that remains an assumption.
 
 ### Access control
 
@@ -199,8 +211,8 @@ The architecture diagram is drawn the same way, by `python3 scripts/make_archite
 
 Mistakes and surprises, each with where it is recorded.
 
-- **The source was trusted before it was measured.** The plan was a growth analysis on GH Archive. A comparison with the GitHub API, made after the load, showed that the archive holds 11.3% of the opened pull requests. The comparison belongs before the analysis ([ADR-0007](docs/adr/0007-source-coverage-table.md)).
-- **An event ID that is not unique.** GH Archive shows some IDs twice, for different events. The job took the second event for a copy and dropped it without an error: 13 events, 0.0015% of the rows. No check could see those 13; the duplicate check showed three pairs of the same kind that had reached the table, and they led to the cause. The identity is now the ID with the timestamp, and loading the same hours again brought the 13 events back ([ADR-0006](docs/adr/0006-loading-job.md)).
+- **The source was trusted before it was measured.** The plan was a growth analysis on GH Archive. A comparison with the GitHub API, made after the load, showed that the archive holds 11.3% of the opened pull requests. The comparison belongs before the analysis ([ADR-0007](docs/adr/0007-source-coverage-table.md)). So does a look at the source's issue tracker: the first report of dropped events ([issue 310](https://github.com/igrigorik/gharchive.org/issues/310)) is from July 2025, before this project began, and it was read only after the project was finished.
+- **An event ID that is not unique.** GH Archive shows some IDs twice, for different events. The job took the second event for a copy and dropped it without an error: 13 events, 0.0015% of the rows. No check could see those 13; the duplicate check showed three pairs of the same kind that had reached the table, and they led to the cause. The identity is now the ID with the timestamp, and loading the same hours again brought the 13 events back ([ADR-0006](docs/adr/0006-loading-job.md)). A report in [issue 326](https://github.com/igrigorik/gharchive.org/issues/326) says that GitHub restarted the event ID sequence in October 2025 and has run two sequences since, whose IDs collide. That would explain it; this project did not verify it.
 - **A cost estimate from one sample day.** Scaled up, it said USD 9.3 for the backfill. It came to about USD 4 ([ADR-0006](docs/adr/0006-loading-job.md)).
 - **A row filter that was not SQL.** The expression was first built as `repo_owner IN ['a', 'b']`, a Python list. Four unit tests passed, because they looked for the names and not at the syntax. A fifth test now does.
 - **`cdk destroy` failed the first time.** CloudFormation deleted two Lake Formation opt-ins at the same moment and Lake Formation refused one. A second run finished ([Full cleanup](infra/README.md#full-cleanup)).
@@ -212,8 +224,9 @@ What the project did not do or did not measure. Each line is a place to continue
 
 **The data**
 
-- Why GH Archive holds so little of the activity, from the first month on, is not known.
-- Star coverage cannot be measured, so the growth chart rests on the assumption that the loss is even across repositories.
+- Why GH Archive holds so little of the activity is reported ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326)) but not confirmed, neither by its maintainers nor by this project.
+- The measurement was not repeated on another archive. OpenDigger publishes a mirror in the same format ([issue 323](https://github.com/igrigorik/gharchive.org/issues/323)), but it starts on 2026-09-06, so it could cover only the last two months of the window. It was not tried.
+- Star coverage cannot be measured, and star events are reported to be lost as well. The growth chart rests on the assumption that the loss is even across repositories.
 
 **Access control**
 

@@ -18,6 +18,8 @@ The project answers one question: how did 32 selected AI agent repositories grow
 
   Coverage also appears to differ by event type, so pull request coverage is not proof of star coverage. Star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators.
 
+  After the project was finished, the loss turned out to be a reported problem of the source ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326) in GH Archive's tracker), which also reports lost star events. The README says what is reported and what was measured here.
+
 ## Scope
 
 1. **Ingestion:** hourly [GH Archive](https://www.gharchive.org/) files for the last 12 months land in the S3 raw layer ([ADR-0001](adr/0001-ingestion.md)).
