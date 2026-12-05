@@ -4,6 +4,14 @@ How 31 open-source AI agent projects grew over twelve months, built as a small e
 
 This is a portfolio and learning project, not a production system. It claims only what it measures, and it says where the data is too thin to carry a conclusion. Scope and the definition of done are in the [project brief](docs/project-brief.md).
 
+**Three findings**
+
+1. **The source loses most of the activity.** GH Archive holds 30,085 of the 265,706 pull requests that were opened: 11.3% over the year, and 0.6% in July and August 2026. [More](#how-complete-the-source-is)
+2. **One repository outgrew all the others together.** `openclaw/openclaw` received 43,008 stars in January 2026; the 31 repositories of the main cohort received 33,167. [More](#growth)
+3. **Coding agents take most of the stars.** They are 10 of the 31 repositories and hold between 48% and 74% of the cohort's stars in every month. [More](#growth)
+
+The project set out to measure growth. Its firmest result is the first one: how little of the activity the source holds. Building it, running it and removing it cost about USD 4 ([Cost](#cost)), and what went wrong on the way is [listed below](#what-went-wrong).
+
 **State.** The stack ran from November 2026 and was removed with `cdk destroy` on 2026-12-04. Nothing of it is deployed. The numbers below are measurements from that period; the query results behind the charts are stored in [`docs/charts/results`](docs/charts/results).
 
 ## What it shows
@@ -103,7 +111,13 @@ Each ADR lists the options that were rejected and what the decision costs.
 
 ## Cost
 
-A budget of USD 10 a month filters on the tag `project=agent-growth-lakehouse`. November 2026, the month of the backfill and the load, cost USD 2.23.
+A budget of USD 10 a month filters on the tag `project=agent-growth-lakehouse`. It counts tagged resources only.
+
+| Month | Cost | Read on |
+| --- | --- | --- |
+| November 2026: the backfill and the load | USD 2.23 | 2026-12-03, with the month's cost data complete |
+| December 2026: storage, Lake Formation, the last runs, until the removal on 2026-12-04 | USD 1.89 | 2026-12-05; cost data arrives about a day late, so this can still rise |
+| Total | USD 4.12 | |
 
 ## Run it
 
@@ -188,6 +202,17 @@ python3 scripts/make_charts.py
 ```
 
 The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), downloaded from Athena on 2026-12-04. They hold counts per repository and month and no user. The results of the contributor query and of the ranking are kept there too, without a chart: at this coverage a contributor trend would show the source's loss, not the activity.
+
+## What went wrong
+
+Mistakes and surprises, each with where it is recorded.
+
+- **The source was trusted before it was measured.** The plan was a growth analysis on GH Archive. A comparison with the GitHub API, made after the load, showed that the archive holds 11.3% of the opened pull requests. The comparison belongs before the analysis ([ADR-0007](docs/adr/0007-source-coverage-table.md)).
+- **An event ID that is not unique.** GH Archive shows some IDs twice, for different events. The job took the second event for a copy and dropped it without an error: 13 events, 0.0015% of the rows. No check could see those 13; the duplicate check showed three pairs of the same kind that had reached the table, and they led to the cause. The identity is now the ID with the timestamp, and loading the same hours again brought the 13 events back ([ADR-0006](docs/adr/0006-loading-job.md)).
+- **A cost estimate from one sample day.** Scaled up, it said USD 9.3 for the backfill. It came to about USD 4 ([ADR-0006](docs/adr/0006-loading-job.md)).
+- **A row filter that was not SQL.** The expression was first built as `repo_owner IN ['a', 'b']`, a Python list. Four unit tests passed, because they looked for the names and not at the syntax. A fifth test now does.
+- **`cdk destroy` failed the first time.** CloudFormation deleted two Lake Formation opt-ins at the same moment and Lake Formation refused one. A second run finished ([Full cleanup](infra/README.md#full-cleanup)).
+- **A directory that Git ignored without a word.** The chart data was first stored in `docs/charts/data`, and the rule `data/` in `.gitignore`, meant for local downloads, matched it. The directory is now `docs/charts/results`.
 
 ## Limits and future work
 
