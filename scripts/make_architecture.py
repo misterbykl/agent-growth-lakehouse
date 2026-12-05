@@ -3,13 +3,16 @@
     python3 scripts/make_architecture.py
 
 The layout follows the conventions of AWS architecture diagrams: an AWS Cloud group, a Region
-group, one tile per service in the colour of its category, and numbered steps. The glyphs on the
-tiles are simple drawings made for this file; they are not the official AWS Architecture Icons.
+group, one icon per service or resource, and numbered steps. The icons are the AWS Architecture
+Icons, copied unchanged to `docs/aws-icons` (see the README there) and placed inline in the output.
 """
 
+import re
 from pathlib import Path
 
-OUT = Path(__file__).parents[1] / "docs" / "architecture.svg"
+ROOT = Path(__file__).parents[1]
+OUT = ROOT / "docs" / "architecture.svg"
+ICON_DIR = ROOT / "docs" / "aws-icons"
 
 FONT = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 SURFACE = "#fcfcfb"
@@ -17,33 +20,41 @@ INK = "#16191f"
 MUTED = "#545b64"
 LINE = "#545b64"
 
-# Category colours of AWS architecture diagrams.
-COMPUTE = "#ed7100"
 STORAGE = "#7aa116"
-ANALYTICS = "#8c4fff"
-INTEGRATION = "#e7157b"
-SECURITY = "#dd344c"
-EXTERNAL = "#7d8998"
 CLOUD = "#232f3e"
 REGION = "#00a4a6"
 
-HALF = 28  # half the side of a tile
-WHITE = 'fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"'
+HALF = 28  # half the side of an icon as drawn
 
-GLYPHS = {
-    "lambda": f'<text y="11" text-anchor="middle" font-family="{FONT}" font-size="32" font-weight="700" fill="#fff">λ</text>',
-    "bucket": f'<path d="M-14,-11 L-10,14 H10 L14,-11" {WHITE}/><ellipse cx="0" cy="-11" rx="14" ry="4.5" {WHITE}/>',
-    "queue": f'<rect x="-17" y="-8" width="9" height="16" {WHITE}/><rect x="-4.5" y="-8" width="9" height="16" {WHITE}/>'
-    f'<rect x="8" y="-8" width="9" height="16" {WHITE}/>',
-    "job": f'<path d="M-15,-13 H15 L4,1 V14 H-4 V1 Z" {WHITE}/>',
-    "catalog": f'<rect x="-14" y="-12" width="28" height="24" {WHITE}/><path d="M-14,-4 H14 M-14,4 H14 M-4,-12 V12" {WHITE}/>',
-    "query": f'<circle cx="-3" cy="-3" r="9.5" {WHITE}/><path d="M4,4 L14,14" {WHITE}/>',
-    "shield": f'<path d="M0,-15 L13,-9 V2 C13,9 6,14 0,16 C-6,14 -13,9 -13,2 V-9 Z" {WHITE}/><path d="M-6,1 L-1,6 L7,-4" {WHITE}/>',
-    "lock": f'<rect x="-10" y="-2" width="20" height="15" rx="2" {WHITE}/><path d="M-6,-2 V-7 A6,6 0 0 1 6,-7 V-2" {WHITE}/>',
-    "person": f'<circle cx="0" cy="-7" r="6" {WHITE}/><path d="M-12,14 C-12,4 12,4 12,14" {WHITE}/>',
-    "globe": f'<circle cx="0" cy="0" r="13" {WHITE}/><ellipse cx="0" cy="0" rx="5.5" ry="13" {WHITE}/><path d="M-13,0 H13" {WHITE}/>',
-    "script": f'<path d="M-6,-8 L-14,0 L-6,8 M6,-8 L14,0 L6,8" {WHITE}/>',
+ICONS = {
+    "lambda": "Arch_AWS-Lambda_48.svg",
+    "sqs": "Arch_Amazon-Simple-Queue-Service_48.svg",
+    "queue": "Res_Amazon-Simple-Queue-Service_Queue_48.svg",
+    "bucket": "Res_Amazon-Simple-Storage-Service_Bucket_48.svg",
+    "glue": "Arch_AWS-Glue_48.svg",
+    "catalog": "Res_AWS-Glue_Data-Catalog_48.svg",
+    "athena": "Arch_Amazon-Athena_48.svg",
+    "lake_formation": "Arch_AWS-Lake-Formation_48.svg",
+    "secrets": "Arch_AWS-Secrets-Manager_48.svg",
+    "user": "Res_User_48_Light.svg",
+    "role": "Res_AWS-Identity-Access-Management_Role_48.svg",
+    "internet": "Res_Internet-alt1_48_Light.svg",
+    "code": "Res_Source-Code_48_Light.svg",
+    "cloud": "AWS-Cloud_32.svg",
+    "region": "Region_32.svg",
 }
+
+
+def icon(name: str, x: float, y: float, size: float) -> str:
+    """One icon file as a nested SVG element, with its own coordinate system."""
+    source = (ICON_DIR / ICONS[name]).read_text()
+    view_box = re.search(r'viewBox="([^"]+)"', source).group(1)
+    inner = source[source.index(">", source.index("<svg")) + 1 : source.rindex("</svg>")]
+    inner = re.sub(r"<title>.*?</title>", "", inner, flags=re.S)
+    # The files repeat generic ids such as "Rectangle"; nothing refers to them.
+    inner = re.sub(r'\sid="[^"]*"', "", inner)
+    inner = re.sub(r">\s+<", "><", inner).strip()
+    return f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="{view_box}">{inner}</svg>'
 
 
 def text(x: float, y: float, content: str, size: int = 12, colour: str = INK, anchor: str = "middle", weight: str = "400") -> str:
@@ -53,12 +64,9 @@ def text(x: float, y: float, content: str, size: int = 12, colour: str = INK, an
     )
 
 
-def tile(cx: float, cy: float, glyph: str, colour: str, title: str, notes: tuple[str, ...] = (), above: bool = False) -> str:
-    """One service: a coloured square with a glyph, its name, and notes in a lighter colour."""
-    parts = [
-        f'<rect x="{cx - HALF}" y="{cy - HALF}" width="{2 * HALF}" height="{2 * HALF}" rx="5" fill="{colour}"/>',
-        f'<g transform="translate({cx},{cy})">{GLYPHS[glyph]}</g>',
-    ]
+def tile(cx: float, cy: float, name: str, title: str, notes: tuple[str, ...] = (), above: bool = False) -> str:
+    """One service or resource: its icon, its name, and notes in a lighter colour."""
+    parts = [icon(name, cx - HALF, cy - HALF, 2 * HALF)]
     lines = [(title, INK, "600"), *((note, MUTED, "400") for note in notes)]
     if above:
         y = cy - HALF - 9 - 15 * (len(lines) - 1)
@@ -81,12 +89,16 @@ def step(x: float, y: float, number: int) -> str:
     return f'<circle cx="{x}" cy="{y}" r="10" fill="{CLOUD}"/>' + text(x, y + 4, str(number), 11, "#fff", weight="700")
 
 
-def group(x: float, y: float, w: float, h: float, colour: str, label: str, dashed: bool = False) -> str:
+def group(x: float, y: float, w: float, h: float, colour: str, label: str, corner: str = "", dashed: bool = False) -> str:
+    """A group box. AWS diagrams put the group's icon in the top left corner, the label next to it."""
     dash = ' stroke-dasharray="6 4"' if dashed else ""
-    return (
-        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="none" stroke="{colour}" stroke-width="1.6"{dash}/>'
-        + text(x + 10, y + 18, label, 12, colour, anchor="start", weight="600")
-    )
+    parts = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{colour}" stroke-width="1.6"{dash}/>']
+    indent = 10
+    if corner:
+        parts.append(icon(corner, x, y, 28))
+        indent = 38
+    parts.append(text(x + indent, y + 19, label, 12, colour, anchor="start", weight="600"))
+    return "".join(parts)
 
 
 def diagram() -> str:
@@ -98,18 +110,18 @@ def diagram() -> str:
         f'<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
         f'<path d="M0,0 L10,5 L0,10 Z" fill="{LINE}"/></marker></defs>',
         f'<rect width="{width}" height="{height}" fill="{SURFACE}"/>',
-        group(148, 30, 992, 620, CLOUD, "AWS Cloud"),
-        group(166, 62, 784, 570, REGION, "Region: eu-central-1", dashed=True),
-        group(490, 100, 140, 500, STORAGE, "Amazon S3 bucket", dashed=True),
+        group(148, 30, 992, 620, CLOUD, "AWS Cloud", corner="cloud"),
+        group(166, 70, 784, 562, REGION, "Region: eu-central-1", corner="region", dashed=True),
+        group(490, 108, 140, 492, STORAGE, "Amazon S3 bucket", dashed=True),
     ]
 
     # Ingestion.
     parts += [
-        tile(70, 170, "globe", EXTERNAL, "GH Archive", ("hourly files",)),
-        tile(330, 170, "lambda", COMPUTE, "AWS Lambda", ("downloader",), above=True),
-        tile(225, 330, "lambda", COMPUTE, "AWS Lambda", ("seeder,", "run by hand")),
-        tile(330, 330, "queue", INTEGRATION, "Amazon SQS", ("one message", "per hour")),
-        tile(435, 330, "queue", INTEGRATION, "Dead-letter", ("queue, after", "3 failures")),
+        tile(70, 170, "internet", "GH Archive", ("hourly files",)),
+        tile(330, 170, "lambda", "AWS Lambda", ("downloader",), above=True),
+        tile(225, 330, "lambda", "AWS Lambda", ("seeder,", "run by hand")),
+        tile(330, 330, "sqs", "Amazon SQS", ("one message", "per hour")),
+        tile(435, 330, "queue", "Dead-letter", ("queue, after", "3 failures")),
         arrow([(102, 170), (298, 170)]),
         arrow([(257, 330), (298, 330)]),
         arrow([(330, 298), (330, 202)]),
@@ -119,15 +131,15 @@ def diagram() -> str:
 
     # The lake: three prefixes of one bucket.
     parts += [
-        tile(560, 170, "bucket", STORAGE, "raw/", ("deleted after", "7 days")),
-        tile(560, 350, "bucket", STORAGE, "warehouse/", ("Iceberg table", "events")),
-        tile(560, 500, "bucket", STORAGE, "reference/", ("API counts,", "repository list")),
+        tile(560, 170, "bucket", "raw/", ("deleted after", "7 days")),
+        tile(560, 350, "bucket", "warehouse/", ("Iceberg table", "events")),
+        tile(560, 500, "bucket", "reference/", ("API counts,", "repository list")),
     ]
 
     # Loading.
     parts += [
-        tile(720, 170, "job", ANALYTICS, "AWS Glue job", ("PySpark, MERGE",), above=True),
-        tile(860, 170, "lock", SECURITY, "AWS Secrets Manager", ("HMAC key",), above=True),
+        tile(720, 170, "glue", "AWS Glue job", ("PySpark, MERGE",), above=True),
+        tile(860, 170, "secrets", "AWS Secrets Manager", ("HMAC key",), above=True),
         arrow([(592, 170), (688, 170)]),
         arrow([(828, 170), (752, 170)]),
         arrow([(720, 202), (720, 340), (592, 340)]),
@@ -135,22 +147,22 @@ def diagram() -> str:
 
     # The comparison data comes from outside.
     parts += [
-        tile(70, 500, "script", EXTERNAL, "Local script", ("GitHub search API",)),
+        tile(70, 500, "code", "Local script", ("GitHub search API",)),
         arrow([(102, 500), (528, 500)]),
     ]
 
     # Query and access control.
     parts += [
-        tile(720, 425, "catalog", ANALYTICS, "AWS Glue", ("Data Catalog",)),
-        tile(860, 425, "query", ANALYTICS, "Amazon Athena", ("three workgroups",)),
-        tile(860, 290, "shield", SECURITY, "AWS Lake Formation", ("row and column filter",), above=True),
+        tile(720, 425, "catalog", "AWS Glue", ("Data Catalog",)),
+        tile(860, 425, "athena", "Amazon Athena", ("three workgroups",)),
+        tile(860, 290, "lake_formation", "AWS Lake Formation", ("row and column filter",), above=True),
         arrow([(592, 362), (650, 362), (650, 425), (688, 425)]),
         arrow([(592, 500), (650, 500), (650, 425)], head=False),
         arrow([(752, 425), (828, 425)]),
         arrow([(860, 322), (860, 393)]),
-        tile(1050, 290, "person", SECURITY, "IAM user", ("unrestricted",), above=True),
-        tile(1050, 425, "person", SECURITY, "Organisation role", ("7 owners' rows",)),
-        tile(1050, 560, "person", SECURITY, "No-user-name role", ("no actor_login",)),
+        tile(1050, 290, "user", "IAM user", ("unrestricted",), above=True),
+        tile(1050, 425, "role", "Organisation role", ("7 owners' rows",)),
+        tile(1050, 560, "role", "No-user-name role", ("no actor_login",)),
         arrow([(892, 425), (1018, 425)]),
         arrow([(985, 425), (985, 290), (1018, 290)]),
         arrow([(985, 425), (985, 560), (1018, 560)]),

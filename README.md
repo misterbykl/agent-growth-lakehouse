@@ -193,7 +193,7 @@ python3 scripts/make_charts.py
 
 The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), downloaded from Athena on 2026-12-04. They hold counts per repository and month and no user. The results of the contributor query and of the ranking are kept there too, without a chart: at this coverage a contributor trend would show the source's loss, not the activity.
 
-The architecture diagram is drawn the same way, by `python3 scripts/make_architecture.py`. It follows the layout of AWS architecture diagrams; the glyphs on the tiles are drawn for this project and are not the official AWS Architecture Icons.
+The architecture diagram is drawn the same way, by `python3 scripts/make_architecture.py`. It follows the layout of AWS architecture diagrams and uses the AWS Architecture Icons, which are kept in [`docs/aws-icons`](docs/aws-icons) with a note on where they come from.
 
 ## What went wrong
 
