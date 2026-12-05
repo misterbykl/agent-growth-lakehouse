@@ -48,7 +48,7 @@ Prices: Flex costs USD 0.29 per DPU hour (eu-central-1 price list, 2026-11-25). 
 
 - The two rows are different events every time: a different event type in all 16 pairs, a different repository in 14.
 - The second event comes 59 to 68 days after the first. The gap shrinks over the window: 65 to 68 days for IDs first seen in November and December, 59 to 60 for March.
-- Why GH Archive shows the same ID twice is not known.
+- Why GH Archive shows the same ID twice was not known when this was written. A report read on 2026-12-05 ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326) in GH Archive's tracker) says that GitHub restarted the event ID sequence on 2025-10-08 or 09 and has run two sequences in parallel since, one for pushes, creations and deletions and one for the other event types, and that their IDs collide. That would fit the different event type in all 16 pairs. It was not verified here.
 - The job treated the second event as a copy and dropped it without an error. 13 events were lost this way, about 0.0015% of the rows. Three pairs were in the table only because their two events fell into different parts.
 - After the fix, loading parts 1 and 2 again added exactly those 13 rows.
 
