@@ -69,30 +69,20 @@ The location is registered with Lake Formation in hybrid access mode. Lake Forma
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    gha[GH Archive<br/>hourly files] --> fn
-    seed[Seeder<br/>Lambda, run by hand] --> q[SQS queue]
-    q --> fn[Downloader<br/>Lambda]
-    q -. after 3 failures .-> dlq[Dead-letter queue]
-    fn --> raw[(S3 raw/<br/>expires after 7 days)]
-    raw --> job[Glue job<br/>PySpark, MERGE]
-    key[Secrets Manager<br/>HMAC key] --> job
-    job --> events[(S3 warehouse/<br/>Iceberg table events)]
-    api[GitHub search API<br/>local script] --> ref[(S3 reference/<br/>counts and repository list)]
-    events --- cat[Glue Data Catalog]
-    ref --- cat
-    cat --> athena[Athena<br/>three workgroups]
-    lf[Lake Formation<br/>row and column filter] --> athena
-    athena --> user[Unrestricted user<br/>through IAM]
-    athena --> r1[Organisation role]
-    athena --> r2[No-user-name role]
-```
+![Architecture: GH Archive files are downloaded to Amazon S3, loaded into an Iceberg table by an AWS Glue job, and queried with Amazon Athena under AWS Lake Formation filters](docs/architecture.svg)
+
+1. A Lambda function, run by hand, puts one message per hour of the window on an SQS queue. An hour that fails three times goes to the dead-letter queue.
+2. The downloader, a second Lambda function, copies each hourly GH Archive file to `raw/`.
+3. A Glue job reads `raw/`, keeps the events of the 32 repositories, replaces user IDs with an HMAC (the key is in Secrets Manager) and merges the rows into the Iceberg table under `warehouse/`.
+4. A local script asks the GitHub search API for the pull request counts; they are stored under `reference/` with the repository list.
+5. Athena reads all of it through the Glue Data Catalog, in three workgroups.
+6. Lake Formation filters what two roles see in `events`: one gets the rows of seven owners, the other gets every row without `actor_login`. Everyone else reads through IAM.
+
 
 - **Raw layer:** each GH Archive hour unchanged, 8,760 files for the window, deleted after 7 days.
 - **Processed layer:** one Iceberg table, `events`, with 1,070,491 rows of 32 repositories, partitioned by `month(created_at)` and `bucket(4, repo_id)`. User IDs are stored as an HMAC.
 - **Model:** the fact table `events`, the dimensions `repos` and `months`, and the data quality table `source_coverage`.
-- **Everything is in one CDK stack**, covered by 131 unit tests.
+- **Everything is in one CDK stack**, covered by 132 unit tests.
 
 ## Why these decisions
 
@@ -203,6 +193,8 @@ python3 scripts/make_charts.py
 
 The charts are drawn from the query results in [`docs/charts/results`](docs/charts/results), downloaded from Athena on 2026-12-04. They hold counts per repository and month and no user. The results of the contributor query and of the ranking are kept there too, without a chart: at this coverage a contributor trend would show the source's loss, not the activity.
 
+The architecture diagram is drawn the same way, by `python3 scripts/make_architecture.py`. It follows the layout of AWS architecture diagrams; the glyphs on the tiles are drawn for this project and are not the official AWS Architecture Icons.
+
 ## What went wrong
 
 Mistakes and surprises, each with where it is recorded.
@@ -242,6 +234,6 @@ What the project did not do or did not measure. Each line is a place to continue
 | --- | --- |
 | `infra/` | The CDK app, the Lambda functions, the Glue script and their tests |
 | `sql/` | Athena statements, each with its expected and measured result |
-| `scripts/` | Local scripts: repository ID check, API counts, charts, a query runner, the teardown check |
+| `scripts/` | Local scripts: repository ID check, API counts, charts, the architecture diagram, a query runner, the teardown check |
 | `reference/` | The list of the 32 repositories |
 | `docs/` | The brief, the ADRs and the charts |
