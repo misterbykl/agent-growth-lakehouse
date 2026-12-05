@@ -1,22 +1,22 @@
 # Project brief
 
-A living document: it states what this project is for and when it counts as done. Individual decisions live in [`docs/adr/`](adr/); when an ADR changes the scope, this brief is updated to match.
+This brief states what the project is for and when it counts as done. Individual decisions are in [`docs/adr/`](adr/); when an ADR changed the scope, the brief was updated to match. The project was finished on 2026-12-05, and the last section says how each condition turned out.
 
 ## What this is
 
 A small, end-to-end lakehouse on AWS, built as a portfolio and learning project. Anyone can deploy it to their own account with one command and remove it with another.
 
-This is not a production system. Iceberg and the star schema were not used in production; the repository makes no claim beyond what it demonstrates.
+This is not a production system, and nothing in it was run in production. The repository makes no claim beyond what it demonstrates.
 
 ## Question
 
-The project answers one question: how did 32 selected AI agent repositories grow over the last 12 months? Using stars as share-of-set and PR coverage as the measured quality signal. **The first two metrics compare repositories while third one demonstrates reliability**.
+The project answers one question: how did 32 selected AI agent repositories grow over the last 12 months? It uses three metrics. **The first two compare repositories; the third says how far the source can be relied on.**
 
-- Star share: Stars metric shows the visibility by their share of all stars the set received each month.
-- Contributors: Number of contributors shows the activity of repository by using the distinct PR authors.
-- Source coverage: Shows how complete the source is each month per repository. In other words, what proportion of PRs GH Archive captures each month, see [ADR-0002](adr/0002-data-source-and-validation.md)
+- Star share: a repository's share of all stars the set received in a month. It stands for visibility.
+- Contributors: the number of distinct pull request authors in a month. It stands for activity.
+- Source coverage: the share of opened pull requests that GH Archive holds, per repository and month. It says how complete the source is ([ADR-0002](adr/0002-data-source-and-validation.md)).
 
-  Coverage also appears to differ by event type, so PR coverage is not proof of star coverage. Besides, stargazer listing is limited to admins and collaborators so star coverage cannot be measured. 
+  Coverage also appears to differ by event type, so pull request coverage is not proof of star coverage. Star coverage cannot be measured: GitHub lists stargazers with dates only for a repository's collaborators.
 
 ## Audience
 
@@ -49,8 +49,14 @@ Streaming data, orchestration (Airflow, Step Functions), dbt, dashboards, CI/CD 
 
 ## Done when
 
-- `cdk deploy` works on a clean account.
-- The README shows the two roles getting different results for the same query.
-- The README shows the growth chart and the source coverage chart.
-- An architecture diagram and a "why these decisions" section are written.
-- After `cdk destroy`, no project resources remain in the account.
+The conditions, and how each turned out.
+
+| Condition | Outcome |
+| --- | --- |
+| `cdk deploy` works on a clean account. | Partly. The stack was deployed many times, but to an account that was already in use, not to a clean one. |
+| The README shows the two roles getting different results for the same query. | Met ([ADR-0008](adr/0008-lake-formation-permission-model.md)). |
+| The README shows the growth chart and the source coverage chart. | Met, with three more charts. |
+| An architecture diagram and a "why these decisions" section are written. | Met. |
+| After `cdk destroy`, no project resources remain in the account. | Almost. One log group is created during the destroy itself and was deleted by hand; the bootstrap stack `CDKToolkit` stays. The first `cdk destroy` failed and the second finished ([Full cleanup](../infra/README.md#full-cleanup)). |
+
+Both stretch goals were reached: a time travel query, and loading with `MERGE`. What was not done or not measured is listed in the README under "Limits and future work".
