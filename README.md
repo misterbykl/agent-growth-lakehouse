@@ -1,5 +1,9 @@
 # agent-growth-lakehouse
 
+[![Tests](https://github.com/misterbykl/agent-growth-lakehouse/actions/workflows/tests.yml/badge.svg)](https://github.com/misterbykl/agent-growth-lakehouse/actions/workflows/tests.yml)
+[![Repository check](https://github.com/misterbykl/agent-growth-lakehouse/actions/workflows/repo-check.yml/badge.svg)](https://github.com/misterbykl/agent-growth-lakehouse/actions/workflows/repo-check.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A small end-to-end lakehouse on AWS: S3, Glue, Apache Iceberg, Lake Formation and Athena, all defined in AWS CDK (Python). One command deploys it, one removes it. It measures how 31 open-source AI agent projects grew over twelve months.
 
 This is a portfolio and learning project, not a production system. It claims only what it measures, and it says where the data is too thin to carry a conclusion. Scope and the definition of done are in the [project brief](docs/project-brief.md).
@@ -249,7 +253,7 @@ What the project did not do or did not measure. Each line is a place to continue
 - The first `cdk destroy` failed on the concurrent delete of the two opt-ins. They now run one at a time; that change has not been through a deploy and a destroy.
 - The stack was deployed to an account that was already in use, not to a clean one.
 - Removing the bootstrap stack `CDKToolkit` was not tested.
-- The unit tests of the stack are run locally (`uv run pytest tests/unit` in `infra/`), not in CI. CI runs the repository ID check and the script tests.
+- CI runs 111 of the 132 unit tests of the stack. The other 21 test the transformation and the merge of the Glue job; they need PySpark and a Java runtime, which CI does not install, and are skipped there. All 132 run locally (`uv sync --group spark`, then `uv run pytest tests/unit` in `infra/`).
 
 ## Repository layout
 
