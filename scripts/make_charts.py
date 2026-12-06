@@ -291,7 +291,7 @@ def breakdown_chart(rows: list[dict]) -> Plot:
         "GH Archive, November 2025 to October 2026. Each bar is one month and adds up to 100%.",
     )
     bar = 30
-    plot.pad = bar / 2 + 6
+    plot.pad = bar / 2 + 18  # room at the right for the labels with one decimal
     plot.axes([0, 0.25, 0.5, 0.75, 1.0])
     label_at: dict[str, float] = {}
     for month in months:
@@ -311,7 +311,7 @@ def breakdown_chart(rows: list[dict]) -> Plot:
     last = months[-1]
     ordered = sorted(groups, key=lambda group: label_at[group])
     for group, label_y in zip(ordered, spread([label_at[group] for group in ordered], 16)):
-        plot.text(plot.x(last) + bar / 2 + 10, label_y + 4, f"{group}  {shares[group][last]:.0%}")
+        plot.text(plot.x(last) + bar / 2 + 10, label_y + 4, f"{group}  {shares[group][last]:.1%}")
     return plot
 
 

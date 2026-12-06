@@ -12,49 +12,49 @@
 <text x="48" y="145.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="end" fill="#52514e">75%</text>
 <line x1="56" x2="650" y1="56.0" y2="56.0" stroke="#e4e3df" stroke-width="1"/>
 <text x="48" y="60.0" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="end" fill="#52514e">100%</text>
-<text x="77.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">2025-11</text>
-<text x="177.4" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">2026-01</text>
-<text x="277.7" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">03</text>
-<text x="378.1" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">05</text>
-<text x="478.5" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">07</text>
-<text x="578.8" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">09</text>
-<rect x="62.0" y="232.9" width="30" height="162.1" fill="#2a78d6"/>
-<rect x="62.0" y="88.6" width="30" height="142.3" fill="#eb6834"/>
-<rect x="62.0" y="57.0" width="30" height="29.6" fill="#1baf7a"/>
-<rect x="112.2" y="208.0" width="30" height="187.0" fill="#2a78d6"/>
-<rect x="112.2" y="97.1" width="30" height="108.9" fill="#eb6834"/>
-<rect x="112.2" y="57.0" width="30" height="38.1" fill="#1baf7a"/>
-<rect x="162.4" y="146.2" width="30" height="248.8" fill="#2a78d6"/>
-<rect x="162.4" y="85.2" width="30" height="59.1" fill="#eb6834"/>
-<rect x="162.4" y="57.0" width="30" height="26.2" fill="#1baf7a"/>
-<rect x="212.5" y="175.6" width="30" height="219.4" fill="#2a78d6"/>
-<rect x="212.5" y="87.3" width="30" height="86.3" fill="#eb6834"/>
-<rect x="212.5" y="57.0" width="30" height="28.3" fill="#1baf7a"/>
-<rect x="262.7" y="214.1" width="30" height="180.9" fill="#2a78d6"/>
-<rect x="262.7" y="104.7" width="30" height="107.4" fill="#eb6834"/>
-<rect x="262.7" y="57.0" width="30" height="45.7" fill="#1baf7a"/>
-<rect x="312.9" y="197.1" width="30" height="197.9" fill="#2a78d6"/>
-<rect x="312.9" y="95.7" width="30" height="99.4" fill="#eb6834"/>
-<rect x="312.9" y="57.0" width="30" height="36.7" fill="#1baf7a"/>
-<rect x="363.1" y="197.0" width="30" height="198.0" fill="#2a78d6"/>
-<rect x="363.1" y="100.4" width="30" height="94.7" fill="#eb6834"/>
-<rect x="363.1" y="57.0" width="30" height="41.4" fill="#1baf7a"/>
-<rect x="413.3" y="193.3" width="30" height="201.7" fill="#2a78d6"/>
-<rect x="413.3" y="96.7" width="30" height="94.5" fill="#eb6834"/>
-<rect x="413.3" y="57.0" width="30" height="37.7" fill="#1baf7a"/>
-<rect x="463.5" y="208.9" width="30" height="186.1" fill="#2a78d6"/>
-<rect x="463.5" y="105.1" width="30" height="101.8" fill="#eb6834"/>
-<rect x="463.5" y="57.0" width="30" height="46.1" fill="#1baf7a"/>
-<rect x="513.6" y="195.9" width="30" height="199.1" fill="#2a78d6"/>
-<rect x="513.6" y="110.1" width="30" height="83.8" fill="#eb6834"/>
-<rect x="513.6" y="57.0" width="30" height="51.1" fill="#1baf7a"/>
-<rect x="563.8" y="202.8" width="30" height="192.2" fill="#2a78d6"/>
-<rect x="563.8" y="105.7" width="30" height="95.1" fill="#eb6834"/>
-<rect x="563.8" y="57.0" width="30" height="46.7" fill="#1baf7a"/>
-<rect x="614.0" y="201.5" width="30" height="193.5" fill="#2a78d6"/>
-<rect x="614.0" y="97.2" width="30" height="102.3" fill="#eb6834"/>
-<rect x="614.0" y="57.0" width="30" height="38.2" fill="#1baf7a"/>
-<text x="654.0" y="80.1" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">General agents  12%</text>
-<text x="654.0" y="152.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">Frameworks  31%</text>
-<text x="654.0" y="302.2" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">Coding agents  58%</text>
+<text x="89.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">2025-11</text>
+<text x="185.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">2026-01</text>
+<text x="281.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">03</text>
+<text x="377.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">05</text>
+<text x="473.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">07</text>
+<text x="569.0" y="414" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" fill="#52514e">09</text>
+<rect x="74.0" y="232.9" width="30" height="162.1" fill="#2a78d6"/>
+<rect x="74.0" y="88.6" width="30" height="142.3" fill="#eb6834"/>
+<rect x="74.0" y="57.0" width="30" height="29.6" fill="#1baf7a"/>
+<rect x="122.0" y="208.0" width="30" height="187.0" fill="#2a78d6"/>
+<rect x="122.0" y="97.1" width="30" height="108.9" fill="#eb6834"/>
+<rect x="122.0" y="57.0" width="30" height="38.1" fill="#1baf7a"/>
+<rect x="170.0" y="146.2" width="30" height="248.8" fill="#2a78d6"/>
+<rect x="170.0" y="85.2" width="30" height="59.1" fill="#eb6834"/>
+<rect x="170.0" y="57.0" width="30" height="26.2" fill="#1baf7a"/>
+<rect x="218.0" y="175.6" width="30" height="219.4" fill="#2a78d6"/>
+<rect x="218.0" y="87.3" width="30" height="86.3" fill="#eb6834"/>
+<rect x="218.0" y="57.0" width="30" height="28.3" fill="#1baf7a"/>
+<rect x="266.0" y="214.1" width="30" height="180.9" fill="#2a78d6"/>
+<rect x="266.0" y="104.7" width="30" height="107.4" fill="#eb6834"/>
+<rect x="266.0" y="57.0" width="30" height="45.7" fill="#1baf7a"/>
+<rect x="314.0" y="197.1" width="30" height="197.9" fill="#2a78d6"/>
+<rect x="314.0" y="95.7" width="30" height="99.4" fill="#eb6834"/>
+<rect x="314.0" y="57.0" width="30" height="36.7" fill="#1baf7a"/>
+<rect x="362.0" y="197.0" width="30" height="198.0" fill="#2a78d6"/>
+<rect x="362.0" y="100.4" width="30" height="94.7" fill="#eb6834"/>
+<rect x="362.0" y="57.0" width="30" height="41.4" fill="#1baf7a"/>
+<rect x="410.0" y="193.3" width="30" height="201.7" fill="#2a78d6"/>
+<rect x="410.0" y="96.7" width="30" height="94.5" fill="#eb6834"/>
+<rect x="410.0" y="57.0" width="30" height="37.7" fill="#1baf7a"/>
+<rect x="458.0" y="208.9" width="30" height="186.1" fill="#2a78d6"/>
+<rect x="458.0" y="105.1" width="30" height="101.8" fill="#eb6834"/>
+<rect x="458.0" y="57.0" width="30" height="46.1" fill="#1baf7a"/>
+<rect x="506.0" y="195.9" width="30" height="199.1" fill="#2a78d6"/>
+<rect x="506.0" y="110.1" width="30" height="83.8" fill="#eb6834"/>
+<rect x="506.0" y="57.0" width="30" height="51.1" fill="#1baf7a"/>
+<rect x="554.0" y="202.8" width="30" height="192.2" fill="#2a78d6"/>
+<rect x="554.0" y="105.7" width="30" height="95.1" fill="#eb6834"/>
+<rect x="554.0" y="57.0" width="30" height="46.7" fill="#1baf7a"/>
+<rect x="602.0" y="201.5" width="30" height="193.5" fill="#2a78d6"/>
+<rect x="602.0" y="97.2" width="30" height="102.3" fill="#eb6834"/>
+<rect x="602.0" y="57.0" width="30" height="38.2" fill="#1baf7a"/>
+<text x="642.0" y="80.1" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">General agents  11.8%</text>
+<text x="642.0" y="152.4" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">Frameworks  30.7%</text>
+<text x="642.0" y="302.2" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" fill="#0b0b0b">Coding agents  57.5%</text>
 </svg>
