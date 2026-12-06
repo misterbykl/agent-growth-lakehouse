@@ -1,20 +1,58 @@
 # agent-growth-lakehouse
 
-How 31 open-source AI agent projects grew over twelve months, built as a small end-to-end lakehouse on AWS: S3, Glue, Apache Iceberg, Lake Formation and Athena, all defined in AWS CDK (Python). One command deploys it, one removes it.
+A small end-to-end lakehouse on AWS: S3, Glue, Apache Iceberg, Lake Formation and Athena, all defined in AWS CDK (Python). One command deploys it, one removes it. It measures how 31 open-source AI agent projects grew over twelve months.
 
 This is a portfolio and learning project, not a production system. It claims only what it measures, and it says where the data is too thin to carry a conclusion. Scope and the definition of done are in the [project brief](docs/project-brief.md).
 
-**Three findings**
+**What was built**
 
-1. **The source loses most of the activity.** GH Archive holds 30,085 of the 265,706 pull requests that were opened: 11.3% over the year, and 0.6% in July and August 2026. This is not a discovery: the loss is reported in GH Archive's own tracker ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326)). What this project adds is a measurement of it, for 32 repositories, against the GitHub API. [More](#how-complete-the-source-is)
-2. **One repository outgrew all the others together.** `openclaw/openclaw` received 43,008 stars in January 2026; the 31 repositories of the main cohort received 33,167. [More](#growth)
-3. **Coding agents take most of the stars.** They are 10 of the 31 repositories and hold between 48% and 74% of the cohort's stars in every month. [More](#growth)
+- **Ingestion.** 8,760 hourly GH Archive files, 237.7 GiB, are downloaded to Amazon S3 by AWS Lambda behind an Amazon SQS queue, with a dead-letter queue for the hours that fail. [Architecture](#architecture)
+- **Loading.** An AWS Glue job merges 1,070,491 events into one Apache Iceberg table, so a window can be loaded twice without duplicates.
+- **Access control.** AWS Lake Formation gives two roles different results for the same Amazon Athena statement: one sees the rows of seven owners, the other sees every row but not the user name column. [More](#access-control)
+- **Operation.** One CDK stack with 132 unit tests. Building it, running it and removing it cost about USD 4, under a budget of USD 10 a month. [Cost](#cost)
 
-The project set out to measure growth. Its firmest result is the first one: how little of the activity the source holds. Building it, running it and removing it cost about USD 4 ([Cost](#cost)), and what went wrong on the way is [listed below](#what-went-wrong).
+**What the data shows**
+
+1. **One repository outgrew all the others together.** `openclaw/openclaw` received 43,008 stars in January 2026; the 31 repositories of the main cohort received 33,167. [More](#growth)
+2. **Coding agents take most of the stars.** They are 10 of the 31 repositories and hold between 48% and 74% of the cohort's stars in every month. [More](#growth)
+
+**How far to read it.** Both results compare repositories within the same month, on star events from GH Archive, and the archive loses events: it holds 11.3% of the pull requests that were opened in these repositories. That loss is a reported problem of the source ([issue 326](https://github.com/igrigorik/gharchive.org/issues/326)), not a finding of this project. It was measured here to know how far the charts can be read: they hold if the loss is even across repositories, and that is an assumption. [More](#how-complete-the-source-is)
+
+What went wrong on the way is [listed below](#what-went-wrong).
 
 **State.** The stack ran from November 2026 and was removed with `cdk destroy` on 2026-12-04. Nothing of it is deployed. The numbers below are measurements from that period; the query results behind the charts are stored in [`docs/charts/results`](docs/charts/results).
 
-## What it shows
+## Architecture
+
+![Architecture: GH Archive files are downloaded to Amazon S3, loaded into an Iceberg table by an AWS Glue job, and queried with Amazon Athena under AWS Lake Formation filters](docs/architecture.svg)
+
+1. A Lambda function, run by hand, puts one message per hour of the window on an SQS queue. An hour that fails three times goes to the dead-letter queue.
+2. The downloader, a second Lambda function, copies each hourly GH Archive file to `raw/`.
+3. A Glue job reads `raw/`, keeps the events of the 32 repositories, replaces user IDs with an HMAC (the key is in Secrets Manager) and merges the rows into the Iceberg table under `warehouse/`.
+4. A local script asks the GitHub search API for the pull request counts; they are stored under `reference/` with the repository list.
+5. Athena reads all of it through the Glue Data Catalog, in three workgroups.
+6. Lake Formation filters what two roles see in `events`: one gets the rows of seven owners, the other gets every row without `actor_login`. Everyone else reads through IAM.
+
+
+- **Raw layer:** each GH Archive hour unchanged, 8,760 files for the window, deleted after 7 days.
+- **Processed layer:** one Iceberg table, `events`, with 1,070,491 rows of 32 repositories, partitioned by `month(created_at)` and `bucket(4, repo_id)`. User IDs are stored as an HMAC.
+- **Model:** the fact table `events`, the dimensions `repos` and `months`, and the data quality table `source_coverage`.
+- **Everything is in one CDK stack**, covered by 132 unit tests.
+
+## Access control
+
+Two roles run the same statement on the same Iceberg table and get different results ([ADR-0008](docs/adr/0008-lake-formation-permission-model.md), [`sql/access_control.sql`](sql/access_control.sql)). Measured on 2026-12-04:
+
+| Statement | Organisation role (row filter) | No-user-name role (column filter) |
+| --- | --- | --- |
+| Events per `repo_owner` | 7 owners, 220,648 events | 30 owners, 1,070,491 events |
+| The same with `count(DISTINCT actor_login)` | 7 owners, with counts | `COLUMN_NOT_FOUND` |
+
+The organisation role sees only the owners of its filter. The no-user-name role sees every row, 1,070,491 is the row count of the table, but for it the column `actor_login` does not exist.
+
+The location is registered with Lake Formation in hybrid access mode. Lake Formation restricts these two roles; it does not protect the lake as a whole. Everyone who is not opted in, including the loading job, still reads and writes through IAM. Neither role has S3 access to the data, and each has its own Athena workgroup and result prefix, because Lake Formation does not protect query results.
+
+## What the data shows
 
 ### Growth
 
@@ -66,36 +104,6 @@ The reporter's explanation is that the collector reads only the first page of 10
 
 The same reports say that star events are lost as well: 3,838 in a sampled hour early in 2026, 25 in August. The growth chart above uses star events. A share stays right only if the loss is even across repositories, and that remains an assumption.
 
-### Access control
-
-Two roles run the same statement on the same Iceberg table and get different results ([ADR-0008](docs/adr/0008-lake-formation-permission-model.md), [`sql/access_control.sql`](sql/access_control.sql)). Measured on 2026-12-04:
-
-| Statement | Organisation role (row filter) | No-user-name role (column filter) |
-| --- | --- | --- |
-| Events per `repo_owner` | 7 owners, 220,648 events | 30 owners, 1,070,491 events |
-| The same with `count(DISTINCT actor_login)` | 7 owners, with counts | `COLUMN_NOT_FOUND` |
-
-The organisation role sees only the owners of its filter. The no-user-name role sees every row, 1,070,491 is the row count of the table, but for it the column `actor_login` does not exist.
-
-The location is registered with Lake Formation in hybrid access mode. Lake Formation restricts these two roles; it does not protect the lake as a whole. Everyone who is not opted in, including the loading job, still reads and writes through IAM. Neither role has S3 access to the data, and each has its own Athena workgroup and result prefix, because Lake Formation does not protect query results.
-
-## Architecture
-
-![Architecture: GH Archive files are downloaded to Amazon S3, loaded into an Iceberg table by an AWS Glue job, and queried with Amazon Athena under AWS Lake Formation filters](docs/architecture.svg)
-
-1. A Lambda function, run by hand, puts one message per hour of the window on an SQS queue. An hour that fails three times goes to the dead-letter queue.
-2. The downloader, a second Lambda function, copies each hourly GH Archive file to `raw/`.
-3. A Glue job reads `raw/`, keeps the events of the 32 repositories, replaces user IDs with an HMAC (the key is in Secrets Manager) and merges the rows into the Iceberg table under `warehouse/`.
-4. A local script asks the GitHub search API for the pull request counts; they are stored under `reference/` with the repository list.
-5. Athena reads all of it through the Glue Data Catalog, in three workgroups.
-6. Lake Formation filters what two roles see in `events`: one gets the rows of seven owners, the other gets every row without `actor_login`. Everyone else reads through IAM.
-
-
-- **Raw layer:** each GH Archive hour unchanged, 8,760 files for the window, deleted after 7 days.
-- **Processed layer:** one Iceberg table, `events`, with 1,070,491 rows of 32 repositories, partitioned by `month(created_at)` and `bucket(4, repo_id)`. User IDs are stored as an HMAC.
-- **Model:** the fact table `events`, the dimensions `repos` and `months`, and the data quality table `source_coverage`.
-- **Everything is in one CDK stack**, covered by 132 unit tests.
-
 ## Why these decisions
 
 | Decision | Chosen | Main reason |
@@ -118,7 +126,7 @@ A budget of USD 10 a month filters on the tag `project=agent-growth-lakehouse`. 
 | Month | Cost | Read on |
 | --- | --- | --- |
 | November 2026: the backfill and the load | USD 2.23 | 2026-12-03, with the month's cost data complete |
-| December 2026: storage, Lake Formation, the last runs, until the removal on 2026-12-04 | USD 1.89 | 2026-12-05; cost data arrives about a day late, so this can still rise |
+| December 2026: storage, Lake Formation, the last runs, until the removal on 2026-12-04 | USD 1.89 | 2026-12-05 and again on 2026-12-06, two days after the removal: the same amount |
 | Total | USD 4.12 | |
 
 ## Run it
