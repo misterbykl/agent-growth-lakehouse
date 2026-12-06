@@ -4,6 +4,8 @@ A small end-to-end lakehouse on AWS: S3, Glue, Apache Iceberg, Lake Formation an
 
 This is a portfolio and learning project, not a production system. It claims only what it measures, and it says where the data is too thin to carry a conclusion. Scope and the definition of done are in the [project brief](docs/project-brief.md).
 
+![Architecture: GH Archive files are downloaded to Amazon S3, loaded into an Iceberg table by an AWS Glue job, and queried with Amazon Athena under AWS Lake Formation filters](docs/architecture.svg)
+
 **What was built**
 
 - **Ingestion.** 8,760 hourly GH Archive files, 237.7 GiB, are downloaded to Amazon S3 by AWS Lambda behind an Amazon SQS queue, with a dead-letter queue for the hours that fail. [Architecture](#architecture)
@@ -24,7 +26,7 @@ What went wrong on the way is [listed below](#what-went-wrong).
 
 ## Architecture
 
-![Architecture: GH Archive files are downloaded to Amazon S3, loaded into an Iceberg table by an AWS Glue job, and queried with Amazon Athena under AWS Lake Formation filters](docs/architecture.svg)
+The numbers are those in the [diagram at the top](docs/architecture.svg).
 
 1. A Lambda function, run by hand, puts one message per hour of the window on an SQS queue. An hour that fails three times goes to the dead-letter queue.
 2. The downloader, a second Lambda function, copies each hourly GH Archive file to `raw/`.
