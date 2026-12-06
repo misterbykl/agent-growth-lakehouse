@@ -1,0 +1,33 @@
+# Unit tests of the CDK stack, the Lambda functions and the Glue script.
+#
+# The tests that need PySpark (test_transform.py and test_merge.py, 21 tests) are skipped here:
+# PySpark is in the dependency group `spark`, which this workflow does not install. Run them
+# locally with `uv sync --group spark` and a Java runtime.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/tests.yml"]
+  pull_request:
+    paths: ["infra/**", ".github/workflows/tests.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+      # setup-uv publishes no moving major tag after v7, so the exact version is named.
+      - uses: astral-sh/setup-uv@v10.4.2
+      # Fails if uv.lock does not match pyproject.toml, so CI installs what was tested locally.
+      - run: uv sync --locked
+      # -rs lists the skipped modules with the reason.
+      - run: uv run pytest tests/unit -rs
