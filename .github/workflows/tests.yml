@@ -31,3 +31,6 @@ jobs:
       - run: uv sync --locked
       # -rs lists the skipped modules with the reason.
       - run: uv run pytest tests/unit -rs
+      # Lint before tests: a style or import error should fail fast.
+      - name: Lint
+        run: uvx ruff check .
